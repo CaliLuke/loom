@@ -5,7 +5,14 @@ PR: https://github.com/redis/go-redis/pull/4095
 
 ## Adopted module
 
-Use `github.com/CaliLuke/go-redis/v9 v9.23.1-0.20261105165422-21c4e561f514`.
+Pulse uses `github.com/redis/go-redis/v9 v9.24.1`. The hook-copy correction shipped
+in [v9.24.0](https://github.com/redis/go-redis/releases/tag/v9.24.0).
+Update downstream Redis client and hook imports when adopting the Loom version
+that contains this change. See [the migration guide](../../../../docs/pulse.md#redis-client-module).
+
+## Historical fork
+
+The previous pin was `github.com/CaliLuke/go-redis/v9 v9.23.1-0.20261105165422-21c4e561f514`.
 This exact ordinary Go module pin
 works transitively; consumers do not need a `replace` directive. The fork
 follows upstream master (`5cba5e182946cf18a757718938bc43910e589466`), which
@@ -14,17 +21,8 @@ renaming and provenance documentation in its final commit. The user-authorized
 fork refresh includes current upstream changes; stable v9.23.0 still lacks the
 fix. No duplicate patch is applied.
 
-The renamed module has distinct Go type identity. Pulse clients and hook-facing
-application code must import the fork consistently. Upstream extra instrumentation
-modules remain separate and have not been ported. See `docs/pulse.md` for
-application migration. The inspected Loom-MCP consumers use the root Redis client
-and custom hooks, with no upstream extra instrumentation imports.
-
-Return to the latest upstream stable release once it contains the correction and
-the preserved-hook, finite-operation and synchronous-shutdown regressions pass.
-Update the pin, active client imports, consumer guidance and dependent application
-imports together. Do not retain compatibility aliases or a second Redis client
-identity at Pulse boundaries.
+The renamed module had distinct Go type identity. At the time, the inspected
+Loom-MCP consumers used the root Redis client and custom hooks.
 
 ## Why a real module fork
 

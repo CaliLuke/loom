@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/CaliLuke/go-redis/v9"
 	"github.com/oklog/ulid/v2"
+	"github.com/redis/go-redis/v9"
 )
 
 // Script adds a generation candidate and protocol preflight to an atomic script.

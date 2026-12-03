@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CaliLuke/go-redis/v9"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/CaliLuke/loom/pulse/internal/keyttl"
 	"github.com/CaliLuke/loom/pulse/internal/redisop"

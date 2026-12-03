@@ -60,8 +60,9 @@ as locally exercised.
   [OpenAPI validation](openapi-validation.md).
 - Retained the go-redis fork. Latest upstream stable v9.23.0 predates merged
   [PR #4095](https://github.com/redis/go-redis/pull/4095); the existing exact
-  fork pin already contains the hook-copy correction. Its provenance and return
-  condition remain in `pulse/streaming/tla/read_shutdown/dependency_fetchability.md`.
+  fork pin already contained the hook-copy correction. Pulse has since adopted
+  v9.24.1. The migration is recorded in
+  `pulse/streaming/tla/read_shutdown/dependency_fetchability.md`.
 - Retained the HTTP trace cancellation workaround:
   [Go #76669](https://github.com/golang/go/issues/76669) remains open and
   `TestHTTPTraceComposeDiscardsNewHookError` still reproduces the composition

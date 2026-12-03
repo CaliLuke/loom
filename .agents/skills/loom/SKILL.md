@@ -1951,10 +1951,10 @@ intersections remain blocked; see `docs/openapi-import-coverage.md`.
 
 ## Canonical Guides
 
-For Pulse applications, read `docs/pulse.md`. Client creation and custom hooks
-currently use `github.com/CaliLuke/go-redis/v9`, the exact hook-preserving module
-fork required by Pulse. Upstream Redis client/hook types are not interchangeable;
-use the fork consistently at Pulse boundaries. No application `replace` is needed.
+For Pulse applications, read `docs/pulse.md`. Use
+`github.com/redis/go-redis/v9` for client creation, custom hooks and shared Redis
+types. When upgrading a Loom release that used the fork, update those imports
+with the Loom version.
 Reader/Sink buffer sizes must be
 nonnegative and Sink acknowledgement grace periods must be positive; constructors
 return an error for invalid values before contacting Redis. Zero buffers remain

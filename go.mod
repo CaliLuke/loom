@@ -3,7 +3,6 @@ module github.com/CaliLuke/loom
 go 1.27.4
 
 require (
-	github.com/CaliLuke/go-redis/v9 v9.23.1-0.20261105165422-21c4e561f514
 	github.com/CaliLuke/selvedge v0.8.1
 	github.com/alecthomas/kong v1.17.0
 	github.com/alicebob/miniredis/v2 v2.40.0
@@ -19,6 +18,7 @@ require (
 	github.com/owenrumney/go-sarif/v3 v3.3.2
 	github.com/pb33f/go-yaml v0.1.1
 	github.com/pb33f/libopenapi v0.42.5
+	github.com/redis/go-redis/v9 v9.24.1
 	github.com/stretchr/testify v1.12.1
 	github.com/tmaxmax/go-sse v0.12.0
 	github.com/xeipuuv/gojsonschema v1.2.0

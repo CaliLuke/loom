@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	redis "github.com/CaliLuke/go-redis/v9"
+	redis "github.com/redis/go-redis/v9"
 
 	"github.com/CaliLuke/loom/pulse/internal/lifecycle"
 	"github.com/CaliLuke/loom/pulse/internal/redisop"
