@@ -21,10 +21,17 @@ func (a *analyzer) schemaReference(proxy *base.SchemaProxy, path string) *Schema
 	}
 	sibling := proxy.Schema()
 	semantic, err := proxy.BuildTransformedRefSemanticSchema(sibling)
-	if err != nil || sibling == nil || semantic == nil || len(semantic.AllOf) != 2 {
+	if err != nil || sibling == nil || semantic == nil {
 		return fail("schema reference siblings could not be resolved")
 	}
-	target := referenceSchemaShape(semantic.AllOf[1], make(map[*base.Schema]bool))
+	// Hoisted keywords can leave the reference as the sole allOf branch.
+	reference := slices.IndexFunc(semantic.AllOf, func(part *base.SchemaProxy) bool {
+		return part.IsReference() && part.GetReference() == ref
+	})
+	if reference < 0 {
+		return fail("schema reference siblings could not be resolved")
+	}
+	target := referenceSchemaShape(semantic.AllOf[reference], make(map[*base.Schema]bool))
 	if target == nil {
 		return fail("referenced schema has no supported concrete shape")
 	}

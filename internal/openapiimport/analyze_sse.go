@@ -40,11 +40,11 @@ func (a *analyzer) sseResponse(content *orderedmap.Map[string, *v3.MediaType], p
 			a.unsupported("sse-envelope", mediaPath, "itemSchema is supported only for text/event-stream")
 			return nil, event
 		}
-		if media.Schema != nil || media.Example != nil || orderedmap.Len(media.Examples) > 0 || orderedmap.Len(media.Encoding) > 0 || orderedmap.Len(media.ItemEncoding) > 0 || orderedmap.Len(media.Extensions) > 0 {
+		if media.Schema != nil || media.Example != nil || orderedmap.Len(media.Examples) > 0 || orderedmap.Len(media.Encoding) > 0 || media.ItemEncoding != nil || orderedmap.Len(media.Extensions) > 0 {
 			a.unsupported("sse-envelope", mediaPath, "SSE itemSchema cannot coexist with whole-body schemas, examples, encodings or media extensions")
 			return nil, event
 		}
-		a.mediaTypeParserGapDiagnostics(media, mediaPath)
+		a.unsupportedMediaTypeFields(media, mediaPath)
 		if err := validateSSEEnvelope(semanticSchemaNode(media.ItemSchema)); err != nil {
 			a.unsupported("sse-envelope", mediaPath+"/itemSchema", err.Error())
 			return nil, event

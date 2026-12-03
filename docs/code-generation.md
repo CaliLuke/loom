@@ -493,9 +493,9 @@ examples. It reports external or incompatible examples at their source locations
 
 The importer preserves tag metadata and response summaries. It also preserves
 the supported parameter and header serialization that Loom emits. Parameter
-support includes the default styles, cookie style, and `allowReserved`. Header
-support includes simple style and `allowReserved`. Other custom serialization
-remains a strict diagnostic.
+support includes the default styles, cookie style, and `allowReserved` where
+URI percent-encoding applies. Header support includes simple style. Other
+custom serialization remains a strict diagnostic.
 
 The document version controls these mappings. The importer rejects a 3.2-only
 field in a document that declares OpenAPI 3.0 or 3.1.

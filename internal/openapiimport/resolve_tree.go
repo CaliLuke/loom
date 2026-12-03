@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/pb33f/go-yaml"
-	"github.com/pb33f/go-yaml/plugin/limit"
+	"github.com/pb33f/go-yaml/plugin/loaderlimits"
 )
 
 type duplicateDescriptionKey struct {
@@ -33,7 +33,7 @@ func parseDescriptionTree(data []byte) (*yaml.Node, map[string]numericSource, er
 	}
 	// Node parsing retains aliases. Apply the parser's own default alias policy
 	// before a source walk expands them; do not create an independent threshold.
-	policy := limit.New()
+	policy := loaderlimits.New()
 	constructs, aliases := 0, 0
 	var duplicate *duplicateDescriptionKey
 	var validate func(*yaml.Node, bool, map[*yaml.Node]bool) error

@@ -55,8 +55,9 @@ as locally exercised.
   [#1056](https://github.com/daveshanley/vacuum/issues/1056), but silently accepts
   conflicting nested encodings. Both CLI/motor controls fail, and an unmodified
   released CLI accepts a standalone invalid document. This is reported in
-  [#1066](https://github.com/daveshanley/vacuum/issues/1066). Return to stable when
-  all existing positive and negative controls pass without weakening rules; see
+  [#1066](https://github.com/daveshanley/vacuum/issues/1066). Loom has since
+  moved to v0.43.0 with [PR #1083](https://github.com/daveshanley/vacuum/pull/1083)
+  for strict document lookup, libopenapi v0.45.1 and go-yaml v0.2.0. See
   [OpenAPI validation](openapi-validation.md).
 - Retained the go-redis fork. Latest upstream stable v9.23.0 predates merged
   [PR #4095](https://github.com/redis/go-redis/pull/4095); the existing exact

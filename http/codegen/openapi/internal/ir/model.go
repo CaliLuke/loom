@@ -174,13 +174,12 @@ type (
 		// ReferenceMetadata retains authored reusable-object edges until component allocation.
 		ReferenceMetadata []string `json:"-"`
 
-		Description   string
-		Required      bool
-		AllowReserved bool
-		Schema        *Schema
-		Example       any
-		Examples      map[string]*ExampleRef
-		Extensions    map[string]any
+		Description string
+		Required    bool
+		Schema      *Schema
+		Example     any
+		Examples    map[string]*ExampleRef
+		Extensions  map[string]any
 	}
 
 	// ExampleRef is an example reference or value.

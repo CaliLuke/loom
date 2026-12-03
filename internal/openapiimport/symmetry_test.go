@@ -54,6 +54,7 @@ paths:
 	require.Equal(t, "Item list", document.Operations[0].Responses[0].Response.Summary)
 	require.True(t, document.Operations[0].Parameters[0].AllowReserved)
 	require.Equal(t, "form", document.Operations[0].Parameters[0].Style)
+	// Preserve import of the header metadata emitted by earlier Loom releases.
 	require.True(t, document.Operations[0].Responses[0].Response.Headers[0].Header.AllowReserved)
 
 	rendered, err := Render(document, Options{PackageName: "design"})

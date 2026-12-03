@@ -32,14 +32,20 @@ external linting and process determinism explicit in the acceptance record.
 
 ## External lint gate
 
-`make openapi-contract` installs the official Vacuum module
-`v0.39.4-0.20261107034229-b6c4e203d2ea`, exact commit
-[`b6c4e203d2eae41934087140a4d809dd1cce6d82`](https://github.com/daveshanley/vacuum/commit/b6c4e203d2eae41934087140a4d809dd1cce6d82)
-into a temporary module with the repository Go toolchain. That module selects
-the framework's `github.com/pb33f/libopenapi` version from the root module, and
-the gate checks the installed binary's build information to confirm the version.
-The current pin is [libopenapi v0.42.5](https://github.com/pb33f/libopenapi/releases/tag/v0.42.5),
-whose tag is commit `88615e441e4d23fe4f215c8f7cf8adf2477503e1`.
+`make openapi-contract` builds Vacuum
+[`v0.43.0`](https://github.com/daveshanley/vacuum/releases/tag/v0.43.0)
+with [PR #1083](https://github.com/daveshanley/vacuum/pull/1083).
+The temporary tool module replaces Vacuum with the public fork at
+`v0.43.1-0.20261203192308-7b931e321206`, exact commit
+`7b931e321206136127790dd18d22fa664385b445`. The gate checks build information
+for the pinned Vacuum commit and the framework's libopenapi version in both
+the CLI and resource adapter.
+The current pin is [libopenapi v0.45.1](https://github.com/pb33f/libopenapi/releases/tag/v0.45.1)
+with go-yaml v0.2.0. The importer uses `plugin/loaderlimits` for the parser's
+default alias policy and the parsed model for positional media encodings.
+Reference-sibling analysis selects the authored reference in the semantic
+`allOf` view and reads occurrence constraints from the authored sibling view.
+libopenapi can place `unevaluatedProperties` beside a one-member `allOf`.
 It preserves absolute external reference origins when an OpenAPI document supplies
 `$self` ([upstream #699](https://github.com/pb33f/libopenapi/issues/699)), and includes
 [libopenapi PR #656](https://github.com/pb33f/libopenapi/pull/656).
@@ -48,8 +54,7 @@ The header-example correction ([upstream #695](https://github.com/pb33f/libopena
 also lets the importer consume `Header.Example` and `Header.Examples` directly.
 The former YAML source-presence workaround is removed; the existing scope,
 absence, explicit-null, merge, reusable-example and rejected-example tests remain.
-The parser uses its released version. Neither dependency uses a fork, source patch
-or replacement directive.
+The parser uses its released version.
 The Vacuum pin lives in `v3/contract_vacuum_test.go`; this is a contributor
 tool, not a runtime dependency. Run the existing gate so its CLI uses the same
 parser version as the framework.
@@ -65,25 +70,25 @@ Other controls remove required document and device-flow fields, introduce an
 invalid parameter location or schema type, and reintroduce conflicting nested
 encodings. Assertions require the relevant rule diagnostic, not just process failure.
 
-The Vacuum correctness snapshot remains necessary. Stable v0.39.3
-rejected valid document-prefixed and external OpenAPI 3.2 Security Requirement
-URIs ([upstream #1053](https://github.com/daveshanley/vacuum/issues/1053),
-[upstream #1056](https://github.com/daveshanley/vacuum/issues/1056)). Stable v0.41.0
-includes the external-security correction from
-[PR #1029](https://github.com/daveshanley/vacuum/pull/1029).
-However, it silently accepts nested `encoding` combined with `prefixEncoding`
-or `itemEncoding`, failing the maintained conflicting-encoding control through
-both the CLI and motor. A standalone unmodified-release reproduction is filed as
-[upstream #1066](https://github.com/daveshanley/vacuum/issues/1066).
-The existing snapshot retains the external-security fix without that regression.
-This gate only invokes linting, never repair or write operations.
+The prior snapshot carried the external-security correction from
+[PR #1029](https://github.com/daveshanley/vacuum/pull/1029)
+without the conflicting-encoding regression in v0.41.0
+([upstream #1066](https://github.com/daveshanley/vacuum/issues/1066)).
+v0.43.0 contains both the external-security fix and the
+[encoding diagnostic correction](https://github.com/daveshanley/vacuum/commit/f78e6b5c6f6e671b1b654a22a88a59508bf5dcfb).
+It also catches `allowReserved` on headers and `style: cookie` parameters.
+Loom exports this field only for URI percent-encoding styles.
 
-Return to a stable release when the maintained same-document/external positives,
-missing-target negatives and conflicting-encoding negatives all pass with the
-selected parser. Keep the authored URIs, admitted-resource
-boundary and security rule intact. A successful ordinary lint run alone does not
-satisfy the generated external-reference identity specimen; its zero-error check
-remains mandatory. No rule or specimen is disabled to adopt the pin.
+Vacuum accepts security scheme URIs into unloaded documents by default
+([PR #1071](https://github.com/daveshanley/vacuum/pull/1071)). The gate supplies
+the complete document set and enables `requireLoadedDocuments` from PR #1083.
+Remove the temporary module replacement when a stable release contains the
+option. Keep the strict rule setting and the existing negative controls.
+
+When changing the pin, verify same-document and external security positives,
+missing-target negatives, and conflicting-encoding negatives. The generated
+external-reference identity specimen also requires its supplied resource and
+a zero-error check.
 
 Redocly 2.62.1 crashed on the full 3.2 specimen before linting. The replacement
 exposed an invalid combination of named and positional nested encodings in that

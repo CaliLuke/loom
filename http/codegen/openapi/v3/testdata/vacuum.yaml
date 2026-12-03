@@ -2,3 +2,11 @@ extends: [[spectral:oas, recommended]]
 rules:
   # Fixture APIs need not have editorial descriptions.
   info-description: off
+  oas3-operation-security-defined:
+    given: $
+    resolved: true
+    severity: error
+    then:
+      function: oasOpSecurityDefined
+      functionOptions:
+        requireLoadedDocuments: true

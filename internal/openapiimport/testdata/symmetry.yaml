@@ -41,7 +41,6 @@ paths:
           headers:
             X-Cursor:
               description: Cursor.
-              allowReserved: true
               schema:
                 type: string
           content:

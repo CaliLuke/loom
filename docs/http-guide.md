@@ -225,8 +225,10 @@ content binding. Text `Any` and nullable text values are rejected. Untagged text
 unions require a supported codec for every branch and the same unique schema
 and typed-decoder match on decode and encode.
 JSON body `Any` retains its existing behavior. `openapi:allowReserved` remains
-documentation metadata: it does not relax the selected codec's escaping or
-data-alphabet rules. Its explicit presence still selects form-field style rules.
+documentation metadata. It leaves the runtime codec's escaping and data-alphabet
+rules in effect. OpenAPI 3.2 exports it for path and query parameters and
+`style: form` cookie parameters. OpenAPI 3.1 exports it for query parameters.
+Its explicit presence also selects form-field style rules.
 
 `Bytes` use raw text in text bindings, subject to the location's escaping and
 alphabet rules. For example, bytes containing `hello` send `hello`. JSON-valued

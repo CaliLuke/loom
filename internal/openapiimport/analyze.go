@@ -451,11 +451,11 @@ func (a *analyzer) content(content *orderedmap.Map[string, *v3.MediaType], path 
 			return contentType, nil, nil
 		}
 		mediaPath := path + "/" + escapeJSONPointer(contentType)
-		a.mediaTypeParserGapDiagnostics(media, mediaPath)
+		a.unsupportedMediaTypeFields(media, mediaPath)
 		if media.ItemSchema != nil {
 			a.unsupported("media-item-schema", mediaPath+"/itemSchema", "item schemas are not in the strict import subset")
 		}
-		if orderedmap.Len(media.Encoding) > 0 || orderedmap.Len(media.ItemEncoding) > 0 {
+		if orderedmap.Len(media.Encoding) > 0 || media.ItemEncoding != nil {
 			a.unsupported("media-encoding", mediaPath, "media encodings are not in the strict import subset")
 		}
 		schema := a.schema(media.Schema, mediaPath+"/schema")
