@@ -13,7 +13,7 @@ shutdown are part of their public contract.
 
 ## Supported Redis
 
-Pulse supports only the latest stable Redis release, currently **8.10.3**.
+Pulse supports only the latest stable Redis release, currently **8.12.0**.
 Older Redis releases are not supported. The real-Redis CI and local test runner
 share the version pin in `scripts/test_pulse_redis.sh`; update that pin and this
 guidance when adopting a newer stable release.

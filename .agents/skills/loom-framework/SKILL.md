@@ -3286,7 +3286,7 @@ does, and accepts commands that older servers reject. Changes to pulse Lua
 scripts, stream, consumer-group, or expiry commands require the real-Redis
 tier:
 
-- Pulse supports only the latest stable Redis release, currently 8.10.2.
+- Pulse supports only the latest stable Redis release, currently 8.12.0.
   `make test-pulse-redis` starts the image pinned in `scripts/test_pulse_redis.sh`
   with Docker and runs `./pulse/...` with `-race`. GitHub CI uses this same
   runner and pin. Update the pin and public guidance when adopting a newer

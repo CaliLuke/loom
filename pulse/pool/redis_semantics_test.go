@@ -12,9 +12,7 @@ import (
 
 // The tests in this file pin the Redis stream behaviours that the pool
 // scripts rely on. They run against miniredis by default and against real
-// Redis in the opt-in tier (`make test-pulse-redis`, issue #383). Miniredis
-// retains pending entries of deleted ids; the supported Redis release purges
-// them. Keep this test-double distinction explicit.
+// Redis in the opt-in tier (`make test-pulse-redis`, issue #383).
 
 // luaSingleIDPending runs the single-id XPENDING form that in_flight uses and
 // returns the number of entries and the id of the first one, or the error
@@ -155,9 +153,8 @@ func TestRedisClaimDispatchApproxMaxLen(t *testing.T) {
 }
 
 // TestRedisAutoClaimDeletedEntries checks how XAUTOCLAIM treats pending
-// entries whose ids were deleted from the stream, by XDEL or by a trim. Redis
-// purges them and reports their ids in a third reply element. Miniredis keeps
-// them in the pending list. Issue #385 hinges on this test-double difference.
+// entries whose IDs were deleted from the stream by XDEL or by a trim.
+// XAUTOCLAIM purges them and reports their IDs in the third reply element.
 func TestRedisAutoClaimDeletedEntries(t *testing.T) {
 	srv := startTestServer(t)
 	rdb := srv.Client
@@ -166,42 +163,26 @@ func TestRedisAutoClaimDeletedEntries(t *testing.T) {
 	ids := deliverEntries(t, rdb, stream, group, "c1", 3)
 	require.NoError(t, rdb.XDel(ctx, stream, ids[0]).Err())
 	require.NoError(t, rdb.XTrimMinID(ctx, stream, ids[2]).Err())
-	purges := srv.Real()
 
 	raw, err := rdb.Do(ctx, "XAUTOCLAIM", stream, group, "c2", 0, "0-0").Slice()
 	require.NoError(t, err)
-	switch {
-	case purges:
-		require.Len(t, raw, 3)
-		require.ElementsMatch(t, []any{ids[0], ids[1]}, raw[2], "deleted ids")
-	default:
-		// miniredis reports no deleted ids and keeps their pending entries.
-		require.Len(t, raw, 3)
-		require.Empty(t, raw[2], "deleted ids")
-	}
+	require.Len(t, raw, 3)
+	require.ElementsMatch(t, []any{ids[0], ids[1]}, raw[2], "deleted IDs")
 
 	pending, err := rdb.XPendingExt(ctx, &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
 	require.NoError(t, err)
-	got := make(map[string]string, len(pending))
-	for _, p := range pending {
-		got[p.ID] = p.Consumer
-	}
-	require.Equal(t, "c2", got[ids[2]], "the live entry is claimed")
-	for _, id := range ids[:2] {
-		_, kept := got[id]
-		require.Equal(t, !purges, kept, "pending entry of deleted id %s kept on Redis %d (0 is miniredis)", id, srv.MajorVersion())
-	}
+	require.Len(t, pending, 1, "only the live entry remains pending")
+	require.Equal(t, ids[2], pending[0].ID)
+	require.Equal(t, "c2", pending[0].Consumer, "the live entry is claimed")
 }
 
 // TestRedisDispatchGuardAfterAutoClaimOfTrimmedStart checks the dispatch
 // guard of a start event that was delivered, trimmed while unacked, and then
 // reached by XAUTOCLAIM, as after ackGracePeriod on a busy pool stream.
 //
-// In miniredis the pending entry survives XAUTOCLAIM. Real Redis purges it,
-// although the start may still be queued on a worker stream. The guard must
-// stay in both cases (issue #385): in_flight counts a delivered event gone
-// from both the
-// stream and the pending list.
+// XAUTOCLAIM purges the pending entry, but the start may still be queued on a
+// worker stream. The guard must stay even after the delivered event is gone
+// from both the stream and the pending list (issue #385).
 func TestRedisDispatchGuardAfterAutoClaimOfTrimmedStart(t *testing.T) {
 	srv := startTestServer(t)
 	rdb := srv.Client

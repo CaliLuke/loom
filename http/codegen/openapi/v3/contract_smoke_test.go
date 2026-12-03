@@ -20,15 +20,16 @@ import (
 )
 
 const (
-	heyAPIOpenAPIVersion     = "0.99.0"
-	heyAPIClientFetchVersion = "0.13.1"
-	typeScriptAPIVersion     = "6.0.2"
-	typeScriptVersion        = "7.0.2"
-	tanStackQueryVersion     = "5.107.1"
-	zodVersion               = "4.6.7"
-	reactVersion             = "19.3.1"
-	oapiCodegenVersion       = "v2.8.2"
-	openAPIAsyncExtension    = "x-loom-async"
+	heyAPIOpenAPIVersion      = "0.99.0"
+	heyAPIClientFetchVersion  = "0.13.1"
+	typeScriptAPIVersion      = "6.0.2"
+	typeScriptVersion         = "7.0.2"
+	tanStackQueryVersion      = "5.108.4"
+	zodVersion                = "4.6.7"
+	reactVersion              = "19.3.1"
+	oapiCodegenVersion        = "v2.9.0"
+	oapiCodegenRuntimeVersion = "v1.9.1"
+	openAPIAsyncExtension     = "x-loom-async"
 )
 
 type renderedOpenAPIArtifacts struct {
@@ -389,6 +390,8 @@ func TestRepresentativeSpecsPassVacuumLintAndConsumerSmoke(t *testing.T) {
 	_, err := testingx.RunCmd(goDir, "go", "mod", "init", "example.com/openapi-smoke")
 	require.NoError(t, err)
 	_, err = testingx.RunCmd(goDir, "go", "run", "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@"+oapiCodegenVersion, "-generate", "types,client", "-package", "smoke", "-o", "client.gen.go", yamlPath)
+	require.NoError(t, err)
+	_, err = testingx.RunCmd(goDir, "go", "mod", "edit", "-require=github.com/oapi-codegen/runtime@"+oapiCodegenRuntimeVersion)
 	require.NoError(t, err)
 	_, err = testingx.RunCmd(goDir, "go", "mod", "tidy")
 	require.NoError(t, err)

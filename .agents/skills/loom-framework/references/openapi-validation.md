@@ -40,7 +40,7 @@ The temporary tool module replaces Vacuum with the public fork at
 `7b931e321206136127790dd18d22fa664385b445`. The gate checks build information
 for the pinned Vacuum commit and the framework's libopenapi version in both
 the CLI and resource adapter.
-The current pin is [libopenapi v0.45.1](https://github.com/pb33f/libopenapi/releases/tag/v0.45.1)
+The current pin is [libopenapi v0.45.2](https://github.com/pb33f/libopenapi/releases/tag/v0.45.2)
 with go-yaml v0.2.0. The importer uses `plugin/loaderlimits` for the parser's
 default alias policy and the parsed model for positional media encodings.
 Reference-sibling analysis selects the authored reference in the semantic

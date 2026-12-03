@@ -46,9 +46,9 @@ const (
 // XAUTOCLAIM does, and acks those whose events were deleted from the stream
 // (by XDEL or a MAXLEN trim).
 //
-// Redis 7 and later XAUTOCLAIM purges such entries. Redis 6.2 XAUTOCLAIM
-// claims them again on every scan and replies with a null entry that carries
-// no id (issues #408 and #411), and miniredis keeps them with their owner.
+// XAUTOCLAIM purges such entries on Redis 7 and later and miniredis v2.41.0
+// and later. Redis 6.2 claimed them again on each scan and returned a null
+// entry without an ID (issues #408 and #411).
 // The script acks them on every version, so a pending list never keeps an
 // entry whose event is gone, and a consumer that owned only such entries
 // becomes deletable. The pool dispatch guard does not depend on such an
