@@ -219,7 +219,6 @@ func preparedParamFor(
 		ComponentName:   componentMetaValue(attr, "openapi:component:parameter"),
 		Description:     attr.Description,
 		AllowEmptyValue: allowEmptyValue,
-		AllowReserved:   metaBool(expr.HTTPMediaMetadata(attr), "openapi:allowReserved"),
 		Required:        required,
 		Schema:          schema,
 		Extensions: openapi.MergeExtensions(

@@ -204,10 +204,13 @@ reads. Specification extensions are patterns, not fixed fields.
 | Media Type | Distinct per-media schemas and examples, ranges, admitted styled and JSON form field encoding, multipart part content types, and an OpenAPI 3.2 `text/event-stream` success `itemSchema` event envelope | OpenAPI 3.2 `description` | Other `itemSchema` uses, `itemEncoding`, unsupported encoding fields, `prefixEncoding`, and `x-*` |
 | Responses | Exact codes, uppercase `1XX`-`5XX`, `default`, and header-only 100/102-199/`1XX` informational entries | None | `101`, informational `content`, malformed keys, and `x-*` |
 | Response | `summary`, `description`, supported headers and content, and supported `x-*` | None | Unresolved, cyclic, or wrong-kind `$ref` plans and links |
-| Header | `description`, `required`, schema, `style: simple` with either `explode` value, and `allowReserved` | `deprecated`, unsupported examples | Other serialization, content, unresolved/cyclic/wrong-kind `$ref`, and `x-*` |
+| Header | `description`, `required`, schema, `style: simple` with either `explode` value, and `allowReserved` metadata from existing 3.2 inputs | `deprecated`, unsupported examples | Other serialization, content, unresolved/cyclic/wrong-kind `$ref`, and `x-*` |
 | Security Scheme | API keys, HTTP basic, HTTP bearer, and supported OAuth 2.0 flows and scopes | None | OpenID Connect, bearer formats, device authorization |
 | Example | JSON-compatible inline, structured, and reusable component examples | Unrenderable examples | External values and incompatible value forms |
 
+On re-export, OpenAPI 3.2 emits `allowReserved` for path, query, and
+`style: form` cookie parameters. Headers and `style: cookie` parameters use
+serialization without URI percent-encoding.
 
 Security schemes that use the same credential location and encoding share one
 payload field after import. For example, HTTP bearer and OAuth alternatives both

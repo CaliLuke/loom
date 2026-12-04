@@ -355,7 +355,7 @@ func TestObjectConstructorPreparationCoversEverySchemaLocation(t *testing.T) {
 	}
 }
 
-func TestParserGapMediaTypeFieldsAreDiagnosedFromSource(t *testing.T) {
+func TestUnsupportedMediaTypeFieldsAreDiagnosed(t *testing.T) {
 	tests := []struct {
 		name      string
 		field     string
@@ -372,6 +372,11 @@ func TestParserGapMediaTypeFieldsAreDiagnosedFromSource(t *testing.T) {
 			name:     "prefix encoding",
 			field:    "prefixEncoding: []",
 			wantCode: "media-prefix-encoding",
+		},
+		{
+			name:     "item encoding",
+			field:    "itemEncoding: {contentType: application/json}",
+			wantCode: "media-encoding",
 		},
 	}
 	for _, test := range tests {
@@ -566,12 +571,12 @@ func openAPIGrammarCoverage() []grammarObjectCoverage {
 		{
 			name:              "Media Type Object",
 			model:             v3.MediaType{},
-			parserGapFields:   []string{"description", "prefixEncoding"},
-			parserGapEvidence: "mediaTypeParserGapDiagnostics covers official OpenAPI 3.2 fields absent from libopenapi v0.38.7",
+			parserGapFields:   []string{"description"},
+			parserGapEvidence: "unsupportedMediaTypeFields reads the description from the source node",
 			groups: []grammarFieldGroup{
 				group(grammarConditional, "analyzer.content and requestContent", "Schema", "Example", "Examples"),
 				group(grammarConditional, "TestImportSSEInverseRequired and TestImportSSEEnvelopeRejections: dedicated 3.2 response envelope", "ItemSchema"),
-				group(grammarRejected, "media encoding and extension diagnostics", "Encoding", "ItemEncoding", "Extensions"),
+				group(grammarRejected, "media encoding and extension diagnostics", "Encoding", "ItemEncoding", "PrefixEncoding", "Extensions"),
 			},
 		},
 		{

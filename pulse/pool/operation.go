@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	redis "github.com/CaliLuke/go-redis/v9"
 	"github.com/CaliLuke/loom/pulse/internal/rmapstate"
+	redis "github.com/redis/go-redis/v9"
 )
 
 // poolOperation identifies one admitted operation independently of its delivery

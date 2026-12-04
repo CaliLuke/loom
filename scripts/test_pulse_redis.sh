@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REDIS_IMAGE="redis:8.10.3"
+REDIS_IMAGE="redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed"
 PACKAGES=(./pulse/...)
 
 CONTAINER=""

@@ -109,7 +109,7 @@ func TestMergeResponseAlternatives(t *testing.T) {
 		{"extension", &Response{Extensions: map[string]any{"x-mode": "first"}}, &Response{Extensions: map[string]any{"x-mode": "second"}}},
 		{"component", &Response{ComponentName: "First"}, &Response{ComponentName: "Second"}},
 		{"description", &Response{OmitDescription: true}, &Response{}},
-		{"header", &Response{Headers: map[string]*HeaderRef{"X-Test": {Value: &Header{AllowReserved: true}}}}, &Response{Headers: map[string]*HeaderRef{"X-Test": {Value: &Header{}}}}},
+		{"header", &Response{Headers: map[string]*HeaderRef{"X-Test": {Value: &Header{Explode: boolPtr(true)}}}}, &Response{Headers: map[string]*HeaderRef{"X-Test": {Value: &Header{}}}}},
 		{"media type", &Response{Content: map[string]*MediaType{"application/json": {Extensions: map[string]any{"x-mode": 1}}}}, &Response{Content: map[string]*MediaType{"application/json": {Extensions: map[string]any{"x-mode": 2}}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

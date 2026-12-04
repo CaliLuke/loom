@@ -60,10 +60,14 @@ func applyParameterCodec(parameter *Parameter, source *transportir.Parameter) {
 	if source.Codec.Style == httpencoding.JSON {
 		parameter.Content = map[string]*MediaType{"application/json": {Schema: parameter.Schema, Example: parameter.Example, Examples: parameter.Examples}}
 		parameter.Schema, parameter.Example, parameter.Examples = nil, nil, nil
-		parameter.Style, parameter.Explode, parameter.AllowReserved, parameter.AllowEmptyValue = "", nil, false, false
+		parameter.Style, parameter.Explode, parameter.AllowEmptyValue = "", nil, false
 		return
 	}
 	parameter.Style, parameter.Explode = parameterCodecFields(source.In, source.Codec)
+	// Headers and cookie-style parameters do not apply URI percent-encoding.
+	if source.In != "header" && source.Codec.Style != httpencoding.CookieStyle {
+		parameter.AllowReserved = metaBool(expr.HTTPMediaMetadata(source.Attribute), "openapi:allowReserved")
+	}
 	if source.In == "cookie" {
 		parameter.CookieFormEquivalent31 = cookieFormEquivalent31(source.Codec, expr.HTTPValueShape(source.Attribute))
 	}

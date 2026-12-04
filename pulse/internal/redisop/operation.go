@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/CaliLuke/go-redis/v9"
+	"github.com/redis/go-redis/v9"
 )
 
 type deadlineHook struct {

@@ -1,12 +1,39 @@
 # Dependency baseline
 
-Review date: 2026-11-14. The inventory covers the root Go requirements, seven
+The inventory covers the root Go requirements, seven
 active nested integration/fixture modules, Makefile tools, embedded OpenAPI
 consumer/linter pins, Node/AJV, CI action majors, and Redis/PostgreSQL images.
 Historical reproduction modules and proof toolchains remain reproducibility
 inputs rather than active application dependency baselines.
 
-## Adopted updates
+## December 3, 2026 update
+
+| Area | Selected versions |
+|---|---|
+| Go direct dependencies | miniredis v2.41.0, Smithy Go v1.28.13, libopenapi v0.45.2, x/net v0.63.0, x/tools v0.53.0 |
+| Go indirect dependencies | grpc-gateway v2.34.0, puddle v2.2.4, go-strftime v1.2.0, OpenTelemetry auto SDK v1.2.2, SQLite v1.64.0 with libc v1.82.14 and memory v1.13.1 |
+| OpenAPI contract consumers | Node.js 26.14.0 LTS, TanStack React Query 5.108.4, oapi-codegen v2.9.0 and its Go runtime v1.9.1 |
+| Disposable integration servers | Redis 8.12.0, PostgreSQL 19.0. Both scripts pin the official multi-platform image digest. |
+
+The active transport fixtures track the same upgraded Go libraries where used.
+Pulse uses released go-redis v9.24.1. The pool's `XAUTOCLAIM` test checks the
+same deleted-entry cleanup against miniredis v2.41.0 and Redis 8.12.0. Vacuum v0.43.0 still needs
+[PR #1083](https://github.com/daveshanley/vacuum/pull/1083) for strict
+external-document lookup. Return to a tagged release once it includes the option
+and the CLI and resource-adapter checks pass. The miniredis Lua struct shim
+remains necessary on v2.41.0. Remove it once native support passes the Redis
+script tests. See [miniredis #180](https://github.com/alicebob/miniredis/issues/180).
+
+[miniredis release](https://github.com/alicebob/miniredis/releases/tag/v2.41.0),
+[libopenapi release](https://github.com/pb33f/libopenapi/releases/tag/v0.45.2),
+[Node.js release](https://nodejs.org/en/blog/release/v26.14.0),
+[oapi-codegen release](https://github.com/oapi-codegen/oapi-codegen/releases/tag/v2.9.0),
+[Redis release](https://github.com/redis/redis/releases/tag/8.12.0),
+[PostgreSQL release](https://www.postgresql.org/docs/release/19.0/).
+
+## November 14, 2026 review
+
+### Adopted updates
 
 | Dependency | Previous | Selected | Relevant upstream changes |
 |---|---|---|---|
@@ -42,7 +69,7 @@ compilation and the durable workflow SQLite lifecycle, including process restart
 network-volume fsctl behavior requires an actual AFP/SMB mount and is not claimed
 as locally exercised.
 
-## Removed and retained exceptions
+### Removed and retained exceptions
 
 - Removed the header source-presence workaround for
   [libopenapi #695](https://github.com/pb33f/libopenapi/issues/695).
@@ -55,13 +82,15 @@ as locally exercised.
   [#1056](https://github.com/daveshanley/vacuum/issues/1056), but silently accepts
   conflicting nested encodings. Both CLI/motor controls fail, and an unmodified
   released CLI accepts a standalone invalid document. This is reported in
-  [#1066](https://github.com/daveshanley/vacuum/issues/1066). Return to stable when
-  all existing positive and negative controls pass without weakening rules; see
+  [#1066](https://github.com/daveshanley/vacuum/issues/1066). Loom has since
+  moved to v0.43.0 with [PR #1083](https://github.com/daveshanley/vacuum/pull/1083)
+  for strict document lookup, libopenapi v0.45.1 and go-yaml v0.2.0. See
   [OpenAPI validation](openapi-validation.md).
 - Retained the go-redis fork. Latest upstream stable v9.23.0 predates merged
   [PR #4095](https://github.com/redis/go-redis/pull/4095); the existing exact
-  fork pin already contains the hook-copy correction. Its provenance and return
-  condition remain in `pulse/streaming/tla/read_shutdown/dependency_fetchability.md`.
+  fork pin already contained the hook-copy correction. Pulse has since adopted
+  v9.24.1. The migration is recorded in
+  `pulse/streaming/tla/read_shutdown/dependency_fetchability.md`.
 - Retained the HTTP trace cancellation workaround:
   [Go #76669](https://github.com/golang/go/issues/76669) remains open and
   `TestHTTPTraceComposeDiscardsNewHookError` still reproduces the composition
@@ -74,10 +103,10 @@ The other root requirement pins, active fixture library pins, Selvedge v0.8.1,
 SQLite v1.62.0, Redis 8.10.3, golangci-lint v2.15.0, protoc 36.2,
 protoc-gen-go v1.36.12, protoc-gen-go-grpc v1.6.2, AJV 8.20.0,
 Hey API 0.99.0/client-fetch 0.13.1, TypeScript 7.0.2 (generator API 6.0.2),
-Zod 4.6.7, React 19.3.1 and oapi-codegen v2.8.2 are current stable pins.
-Existing GitHub Action major tags already track the current release lines.
+Zod 4.6.7, React 19.3.1 and oapi-codegen v2.8.2 were the stable pins at the time of review.
+The existing GitHub Action major tags tracked the current release lines.
 
-## Validation scope
+### Validation scope
 
 The acceptance rule is unchanged import/example semantics and generated consumer
 compilation, Vacuum validation without disabling rules, and working

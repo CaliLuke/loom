@@ -13,36 +13,26 @@ shutdown are part of their public contract.
 
 ## Supported Redis
 
-Pulse supports only the latest stable Redis release, currently **8.10.3**.
+Pulse supports only the latest stable Redis release, currently **8.12.0**.
 Older Redis releases are not supported. The real-Redis CI and local test runner
 share the version pin in `scripts/test_pulse_redis.sh`; update that pin and this
 guidance when adopting a newer stable release.
 
 ## Redis Client Module
 
-Pulse currently uses `github.com/CaliLuke/go-redis/v9`, an exact pinned fork of
-upstream master at `5cba5e182946cf18a757718938bc43910e589466`, including the merged
-[WithTimeout hook-copy correction](https://github.com/redis/go-redis/pull/4095).
-The latest stable upstream release, v9.23.0, does not yet include that fix.
-The fork makes the fix available to applications through ordinary Go module
-resolution; applications do not need a `replace` directive.
+Pulse uses upstream `github.com/redis/go-redis/v9` v9.24.1. The
+[WithTimeout hook fix](https://github.com/redis/go-redis/pull/4095)
+shipped in v9.24.0.
 
-Change client creation and custom hook imports to:
+When upgrading from a Loom release that used the fork, update the import in
+client construction, custom hooks, and code that passes Redis types to Pulse:
 
 ```go
-import "github.com/CaliLuke/go-redis/v9"
+import "github.com/redis/go-redis/v9"
 ```
 
-The fork's `Client`, `Hook`, `Cmder`, and other Go types have a different package
-identity from `github.com/redis/go-redis/v9`. Use the fork consistently wherever
-clients or hook signatures cross Pulse boundaries. Instrumentation compiled
-against the upstream package is not interchangeable; adapt its imports before
-passing it fork clients. Upstream `extra/redisotel` and similar extension modules
-have not been republished by this root-module fork.
-
-Return to an upstream stable release once it contains the correction and the
-shutdown/hook regressions pass against it; that transition also changes application
-imports back to the upstream module.
+Upgrade Loom and these imports in the same application change. Go treats
+types from the fork and the upstream module as distinct.
 
 ## Shared Prerequisite and Ownership
 

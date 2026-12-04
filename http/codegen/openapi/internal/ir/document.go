@@ -502,7 +502,6 @@ func headersFromIR(
 			ReferenceMetadata: componentMetadata(child, "openapi:reference:header"),
 			Description:       child.Description,
 			Required:          child.IsRequiredNoDefault(headerIR.Name),
-			AllowReserved:     metaBool(expr.HTTPMediaMetadata(child), "openapi:allowReserved"),
 			Schema:            preparedLocationSchema(child, headerContext, rand, closeObjects, prepared),
 			Extensions:        openapi.ScopedExtensionsFromExpr(child.Meta, "header"),
 		}

@@ -3274,10 +3274,9 @@ Keep automatic filter/malformed ACK bounded while external Ack and producers
 retain caller ownership. Never-returning caller callbacks are outside the bound.
 Keep `pulse/streaming/tla/read_shutdown` and native empty-poll, cancellation,
 concurrent-join and registration controls aligned; miniredis cannot prove socket
-shutdown. Keep the exact `github.com/CaliLuke/go-redis/v9` module pin and all active
-Pulse Redis imports coherent; a framework-only replace cannot deliver a fix to
-consumers. That model directory's `dependency_fetchability.md` owns provenance
-and the return-to-upstream condition. Preserve historical upstream repro imports.
+shutdown. Keep all active Pulse Redis imports on `github.com/redis/go-redis/v9`.
+v9.24.0 shipped the hook-copy fix; Loom pins v9.24.1. The model directory's
+`dependency_fetchability.md` records the earlier fork and the import migration.
 
 Pulse (`pulse/pool`, `pulse/streaming`, `pulse/rmap`) tests run against
 miniredis by default, so `make test` stays hermetic. miniredis does not model
@@ -3287,7 +3286,7 @@ does, and accepts commands that older servers reject. Changes to pulse Lua
 scripts, stream, consumer-group, or expiry commands require the real-Redis
 tier:
 
-- Pulse supports only the latest stable Redis release, currently 8.10.2.
+- Pulse supports only the latest stable Redis release, currently 8.12.0.
   `make test-pulse-redis` starts the image pinned in `scripts/test_pulse_redis.sh`
   with Docker and runs `./pulse/...` with `-race`. GitHub CI uses this same
   runner and pin. Update the pin and public guidance when adopting a newer

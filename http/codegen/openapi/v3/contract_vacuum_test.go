@@ -47,11 +47,14 @@ type contractVacuumInvalidCase struct {
 	diagnostic string
 }
 
-// Required external security URI fix: https://github.com/daveshanley/vacuum/issues/1056.
-// Stable v0.41.0 contains it but drops conflicting-encoding errors (#1066).
-// Return to stable when the existing positive and negative controls pass:
-// https://github.com/daveshanley/vacuum/issues/1066.
-const vacuumVersion = "v0.39.4-0.20261107034229-b6c4e203d2ea"
+const (
+	vacuumModule  = "github.com/daveshanley/vacuum"
+	vacuumVersion = "v0.43.0"
+	// Return to an upstream release with requireLoadedDocuments:
+	// https://github.com/daveshanley/vacuum/pull/1083.
+	vacuumFixModule  = "github.com/CaliLuke/vacuum"
+	vacuumFixVersion = "v0.43.1-0.20261203192308-7b931e321206"
+)
 
 //go:embed testdata/vacuum_adapter/*.go.txt
 var contractVacuumAdapter embed.FS
@@ -68,7 +71,17 @@ func installContractVacuum(t *testing.T) contractVacuum {
 	require.NoError(t, err)
 	moduleDir := filepath.Join(dir, "adapter")
 	require.NoError(t, os.Mkdir(moduleDir, 0o700))
-	module := fmt.Sprintf("module example.com/loom-contract-vacuum\n\ngo 1.27.4\n\nrequire (\n\tgithub.com/daveshanley/vacuum %s\n\tgithub.com/pb33f/libopenapi %s\n)\n", vacuumVersion, libraryVersion)
+	module := fmt.Sprintf(`module example.com/loom-contract-vacuum
+
+go 1.27.4
+
+require (
+	%s %s
+	github.com/pb33f/libopenapi %s
+)
+
+replace %s => %s %s
+`, vacuumModule, vacuumVersion, libraryVersion, vacuumModule, vacuumFixModule, vacuumFixVersion)
 	require.NoError(t, os.WriteFile(filepath.Join(moduleDir, "go.mod"), []byte(module), 0o600))
 	files, err := contractVacuumAdapter.ReadDir("testdata/vacuum_adapter")
 	require.NoError(t, err)
@@ -79,7 +92,7 @@ func installContractVacuum(t *testing.T) contractVacuum {
 	}
 	_, err = testingx.RunCmd(moduleDir, "go", "mod", "tidy")
 	require.NoError(t, err)
-	_, err = testingx.RunCmd(moduleDir, "go", "install", "-mod=mod", "github.com/daveshanley/vacuum")
+	_, err = testingx.RunCmd(moduleDir, "go", "install", "-mod=mod", vacuumModule)
 	require.NoError(t, err)
 	adapter := filepath.Join(dir, "vacuum-resources")
 	_, err = testingx.RunCmd(moduleDir, "go", "build", "-o", adapter, ".")
@@ -87,13 +100,21 @@ func installContractVacuum(t *testing.T) contractVacuum {
 	for _, binary := range []string{filepath.Join(dir, "vacuum"), adapter} {
 		build, err := buildinfo.ReadFile(binary)
 		require.NoError(t, err)
+		builtVacuum := &build.Main
 		var builtLibraryVersion string
 		for _, dependency := range build.Deps {
-			if dependency.Path == "github.com/pb33f/libopenapi" {
+			switch dependency.Path {
+			case vacuumModule:
+				builtVacuum = dependency
+			case "github.com/pb33f/libopenapi":
 				builtLibraryVersion = dependency.Version
-				break
 			}
 		}
+		require.Equal(t, vacuumModule, builtVacuum.Path)
+		require.Equal(t, vacuumVersion, builtVacuum.Version)
+		require.NotNil(t, builtVacuum.Replace)
+		require.Equal(t, vacuumFixModule, builtVacuum.Replace.Path)
+		require.Equal(t, vacuumFixVersion, builtVacuum.Replace.Version)
 		require.Equal(t, libraryVersion, builtLibraryVersion, "Vacuum must use the framework's selected parser version")
 		data, err := os.ReadFile(binary)
 		require.NoError(t, err)

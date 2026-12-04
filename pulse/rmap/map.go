@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/CaliLuke/go-redis/v9"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/CaliLuke/loom/pulse/internal/lifecycle"
 	"github.com/CaliLuke/loom/pulse/internal/rmapstate"

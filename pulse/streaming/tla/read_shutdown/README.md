@@ -81,11 +81,10 @@ The initialized-hook guard preserves existing minimal baseClient clone tests.
 control, and `withtimeout_hooks_outgoing.md` the receiving-project-only draft.
 These drafts are historical; the issue and PR have been published by root.
 
-The adopted module is the stable v9.23.0 + b77660a correction with only
-self-import/module-path changes, published under `github.com/CaliLuke/go-redis/v9`.
-See [the dependency record](dependency_fetchability.md) for the exact pin, upstream
-reference, migration and return-to-upstream condition. Final acceptance uses that
-published module; historical receipts below used a disposable local modfile.
+Pulse uses upstream go-redis v9.24.1, which contains the merged correction.
+See [the dependency record](dependency_fetchability.md) for the former fork pin,
+upstream reference and migration. Historical receipts below used a disposable
+local modfile.
 
 ## Historical acceptance receipts
 
@@ -117,8 +116,8 @@ without receiving a reply. This is stronger than the earlier handshake-only case
 
 ## Repeat bounded checks
 
-From the repository root, use the exact published fork pinned in `go.mod`.
-No local modfile or replacement is required. With Go 1.27.2:
+Run these checks from the repository root against the upstream release in
+`go.mod`:
 
 ```sh
 GOEXPERIMENT=jsonv2 go test -race \
@@ -132,9 +131,8 @@ For destructive socket probes, use a temporary Go overlay mapping each `.go.txt`
 to a `_test.go` in its package: implemented_operation/constructor go into
 pulse/streaming; rmap_socket goes into pulse/rmap. Run sequentially with `-p 1`,
 `-run '^(TestOperationOwner|TestImplemented)'`, `GOEXPERIMENT=jsonv2` and the same
-Redis address. These three current-source probes use the fork module. Earlier
-prototype and original-bug inputs retain their historical upstream imports and
-must run against the source revision described by their evidence.
+Redis address. Earlier prototype and original-bug inputs must run against the
+source revision described by their evidence.
 These probes pause/unpause the named `loom-read-shutdown-probe` container. Use only
 that isolated disposable server. Redistest flushes package DBs1–3; PubSub channels
 span databases. Do not run another real-Redis suite concurrently.

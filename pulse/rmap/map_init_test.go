@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/CaliLuke/go-redis/v9"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
 

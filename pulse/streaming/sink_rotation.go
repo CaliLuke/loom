@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/CaliLuke/go-redis/v9"
 	"github.com/oklog/ulid/v2"
+	"github.com/redis/go-redis/v9"
 )
 
 // ensureConsumer replaces a stale consumer only after its replacement is

@@ -180,15 +180,14 @@ func headerRefFromIR(header *openapiir.HeaderRef) *HeaderRef {
 		return &HeaderRef{Ref: header.Ref, Description: header.Description, Summary: header.Summary}
 	}
 	return &HeaderRef{Value: &Header{
-		Description:   header.Value.Description,
-		Required:      header.Value.Required,
-		AllowReserved: header.Value.AllowReserved,
-		Style:         header.Value.Style,
-		Explode:       header.Value.Explode,
-		Schema:        openapiir.RenderSchema(header.Value.Schema),
-		Example:       header.Value.Example,
-		Examples:      examplesFromIR(header.Value.Examples),
-		Extensions:    cloneStringAnyMap(header.Value.Extensions),
+		Description: header.Value.Description,
+		Required:    header.Value.Required,
+		Style:       header.Value.Style,
+		Explode:     header.Value.Explode,
+		Schema:      openapiir.RenderSchema(header.Value.Schema),
+		Example:     header.Value.Example,
+		Examples:    examplesFromIR(header.Value.Examples),
+		Extensions:  cloneStringAnyMap(header.Value.Extensions),
 	}}
 }
 

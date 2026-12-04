@@ -1951,10 +1951,10 @@ intersections remain blocked; see `docs/openapi-import-coverage.md`.
 
 ## Canonical Guides
 
-For Pulse applications, read `docs/pulse.md`. Client creation and custom hooks
-currently use `github.com/CaliLuke/go-redis/v9`, the exact hook-preserving module
-fork required by Pulse. Upstream Redis client/hook types are not interchangeable;
-use the fork consistently at Pulse boundaries. No application `replace` is needed.
+For Pulse applications, read `docs/pulse.md`. Use
+`github.com/redis/go-redis/v9` for client creation, custom hooks and shared Redis
+types. When upgrading a Loom release that used the fork, update those imports
+with the Loom version.
 Reader/Sink buffer sizes must be
 nonnegative and Sink acknowledgement grace periods must be positive; constructors
 return an error for invalid values before contacting Redis. Zero buffers remain
@@ -1969,7 +1969,7 @@ Callbacks must return. Producer calls and application Ack remain caller-owned,
 so give them suitable contexts/client limits and finish them separately. See
 `docs/pulse.md` for lifecycle and deadline limits.
 
-Use the latest stable Redis release, currently 8.10.2; older releases are unsupported.
+Use the latest stable Redis release, currently 8.12.0; older releases are unsupported.
 Pool protocol 4 requires stopping all protocol 3 workers and other writers of shared
 maps before restart. First admission advances the marker atomically while preserving
 jobs, scheduler intent, counters and map TTLs; do not tear down that state merely to

@@ -428,13 +428,13 @@ func TestCanonicalOpenAPI32EmitsEveryNewFeatureFamily(t *testing.T) {
 	parameterOperation := requireOperation(t, spec, "/parameters", "get")
 	requestParameters := requireSlice(t, parameterOperation["parameters"], "parameter operation parameters")
 	requestHeader := findParameter(t, requestParameters, "header", "X-Filter")
-	require.Equal(t, true, requestHeader["allowReserved"])
+	require.NotContains(t, requestHeader, "allowReserved")
 	requestCookie := findParameter(t, requestParameters, "cookie", "preferences")
-	require.Equal(t, true, requestCookie["allowReserved"])
+	require.NotContains(t, requestCookie, "allowReserved")
 	require.Equal(t, "cookie", requestCookie["style"])
 	parameterResponse := requireMap(t, requireMap(t, parameterOperation["responses"], "parameter responses")["200"], "parameter response")
 	responseHeader := requireMap(t, requireMap(t, parameterResponse["headers"], "parameter response headers")["X-Cursor"], "response header")
-	require.Equal(t, true, responseHeader["allowReserved"])
+	require.NotContains(t, responseHeader, "allowReserved")
 }
 
 func resolveExample(t *testing.T, spec, example map[string]any) map[string]any {
