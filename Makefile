@@ -28,7 +28,7 @@ GOARCH=$(shell go env GOARCH)
 GO_FILES=$(shell find . -type f -name '*.go')
 GOPATH=$(shell go env GOPATH)
 GOBIN_DIR=$(GOPATH)/bin
-GOLANGCI_LINT_VERSION?=v2.15.0
+GOLANGCI_LINT_VERSION?=v2.16.0
 GOLANGCI_LINT=$(GOBIN_DIR)/golangci-lint
 PROTOC_GEN_GO_VERSION?=v1.36.12
 PROTOC_GEN_GO_GRPC_VERSION?=v1.6.2
@@ -66,7 +66,7 @@ unexport LOOM_PULSE_REDIS_ADDR
 ci-local: lint test-ci integration-test openapi-contract generated-code-quality test-testdata-compile
 
 # Install protoc
-PROTOC_VERSION=36.2
+PROTOC_VERSION=37.0
 UNZIP=unzip
 ifeq ($(GOOS),linux)
 	PROTOC=protoc-$(PROTOC_VERSION)-linux-x86_64

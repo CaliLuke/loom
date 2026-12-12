@@ -11,10 +11,10 @@ require_line() {
   fi
 }
 
-require_line 'GOLANGCI_LINT_VERSION?=v2.15.0'
+require_line 'GOLANGCI_LINT_VERSION?=v2.16.0'
 require_line 'PROTOC_GEN_GO_VERSION?=v1.36.12'
 require_line 'PROTOC_GEN_GO_GRPC_VERSION?=v1.6.2'
-require_line 'PROTOC_VERSION=36.2'
+require_line 'PROTOC_VERSION=37.0'
 
 if grep -Eq 'google\.golang\.org/(protobuf/cmd/protoc-gen-go|grpc/cmd/protoc-gen-go-grpc)@latest' "$makefile"; then
   echo "$makefile: protobuf generators must use pinned versions, not @latest" >&2

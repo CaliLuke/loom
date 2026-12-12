@@ -6,6 +6,51 @@ consumer/linter pins, Node/AJV, CI action majors, and Redis/PostgreSQL images.
 Historical reproduction modules and proof toolchains remain reproducibility
 inputs rather than active application dependency baselines.
 
+## December 12, 2026 update
+
+| Area | Selected versions |
+|---|---|
+| Go toolchain | Go 1.27.5 in the root and all seven active nested modules |
+| Transport and OpenAPI libraries | Smithy Go v1.30.0, gRPC v1.86.0, libopenapi v0.45.3 |
+| Telemetry | OpenTelemetry core v1.48.0, OTLP log exporters v0.24.0, gRPC instrumentation v0.73.0, OTLP protocol modules v1.12.0 |
+| Go support libraries | x/mod v0.44.0, x/net v0.65.0, x/sys v0.51.0, x/term v0.49.0, x/text v0.45.0, x/tools v0.54.0 |
+| SQLite support libraries | libc v1.83.2, memory v1.13.2, go-strftime v1.2.1 with SQLite v1.64.0 |
+| Build and contract tools | golangci-lint v2.16.0, protoc 37.0, Node.js 26.15.0 LTS, TanStack React Query 5.108.7, oapi-codegen runtime v1.10.0 |
+| Disposable integration servers | Redis 8.12.2 with its official multi-platform digest, PostgreSQL 19.0 |
+
+The updated telemetry exporters bring in backoff v7 and the slim OTLP protocol
+module. The GitHub Actions still use their current release majors. Vacuum still
+uses the strict document lookup fix from [PR #1083](https://github.com/daveshanley/vacuum/pull/1083).
+Use a tagged release when it includes the fix and passes both the CLI and
+resource-adapter checks.
+
+HTTP instrumentation remains on otelhttp v0.72.0. Version v0.73.0 includes
+the raw query in server span attributes at sampling time, with a fixed list
+of redacted parameter names. Adopt a release that can omit server `url.query`
+before sampling and passes the middleware query regression. See [otelhttp #10611](https://github.com/open-telemetry/opentelemetry-go-contrib/issues/10611).
+The [production guide](../../../../docs/production.md) records the gRPC
+telemetry changes.
+
+[Go](https://go.dev/doc/devel/release#go1.27.5),
+[Smithy Go](https://github.com/aws/smithy-go/releases/tag/v1.30.0),
+[gRPC](https://github.com/grpc/grpc-go/releases/tag/v1.86.0),
+[libopenapi](https://github.com/pb33f/libopenapi/releases/tag/v0.45.3),
+[OpenTelemetry](https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0),
+[golangci-lint](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0),
+[protoc](https://github.com/protocolbuffers/protobuf/releases/tag/v37.0),
+[Node.js](https://nodejs.org/en/blog/release/v26.15.0),
+[Redis](https://github.com/redis/redis/releases/tag/8.12.2).
+
+Generated-output validation compares parent `e71c5f25b` with Go 1.27.4 and
+protoc 36.2 against the new pins. It covers the five maintained transport
+fixtures, `DefaultBytesDSL`, `NamedMetadataDSL`, and
+`NullableResponseProjectionDSL`. All eight modules build and vet. Two separate
+candidate generations match byte for byte. The parent comparison changes only
+the protoc version header in the `.pb.go` and `_grpc.pb.go` files for gRPC
+quality, default bytes, and named metadata. The checked-in `loom_error.pb.go`
+has the same header-only change. The checked-in HTTP and JSON-RPC fixture trees
+match the candidate bytes.
+
 ## December 3, 2026 update
 
 | Area | Selected versions |

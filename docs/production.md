@@ -250,11 +250,17 @@ is constructed, so call `loomotel.New` (or `otel.SetTextMapPropagator`) first.
 `loomotel.New` replaces any global propagator registered earlier; to keep it,
 pass `Propagators: otel.GetTextMapPropagator()` to `loomotel.New`.
 `HTTPClientConfig.ServiceName` names the downstream dependency in client span
-names (`{method} {ServiceName}`, such as `GET github`); leave it empty to keep
+names (`{method} {ServiceName}`, such as `GET github`), and an empty name keeps
 the default `HTTP {method}` span name. Use
 `loomotel.AddHTTPAttributes(ctx, ...)` from downstream middleware to attach
-request-scoped transport attributes after the span has started. For gRPC,
-prefer `loomotel.GRPCServerOption(...)` and `loomotel.GRPCClientOption(...)`.
+request-scoped transport attributes after the span has started.
+
+For gRPC, prefer `loomotel.GRPCServerOption(...)` and
+`loomotel.GRPCClientOption(...)`. Update span and metric queries from
+`rpc.response.status_code` to `rpc.status_code`. The `rpc/old` and `rpc/dup`
+semantic-convention modes are retired. See the [OpenTelemetry instrumentation
+release notes](https://github.com/open-telemetry/opentelemetry-go-contrib/releases/tag/v1.48.0).
+
 To bridge stdlib `log/slog` records directly to OpenTelemetry logs (preserving
 context trace/span correlation, structured groups, and optional attribute
 normalization or fail-closed error formatting), use
