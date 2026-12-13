@@ -21,12 +21,12 @@ Loom's gRPC support includes:
 
 ### Prerequisites and Supported Toolchain
 
-Use Go 1.27.4 and keep these protobuf tools on `PATH` when generating a
+Use Go 1.27.5 and keep these protobuf tools on `PATH` when generating a
 gRPC service:
 
 | Tool | Supported version |
 |------|-------------------|
-| `protoc` | 36.2 |
+| `protoc` | 37.0 |
 | `protoc-gen-go` | v1.36.12 |
 | `protoc-gen-go-grpc` | v1.6.2 |
 

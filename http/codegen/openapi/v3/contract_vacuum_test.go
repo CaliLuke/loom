@@ -73,7 +73,7 @@ func installContractVacuum(t *testing.T) contractVacuum {
 	require.NoError(t, os.Mkdir(moduleDir, 0o700))
 	module := fmt.Sprintf(`module example.com/loom-contract-vacuum
 
-go 1.27.4
+go 1.27.5
 
 require (
 	%s %s

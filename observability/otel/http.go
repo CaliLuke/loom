@@ -49,7 +49,7 @@ type (
 		// ServiceName names the downstream dependency in client span names,
 		// which become "{method} {ServiceName}", such as "GET github", so
 		// backends that group by span name keep methods apart. When empty,
-		// spans keep the otelhttp default name "HTTP {method}".
+		// otelhttp uses the standard HTTP method or "HTTP" for other methods.
 		ServiceName string
 		// MetricMode selects otelhttp metrics or suppression for the client
 		// transport.

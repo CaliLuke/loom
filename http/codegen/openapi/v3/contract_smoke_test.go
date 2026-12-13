@@ -24,11 +24,11 @@ const (
 	heyAPIClientFetchVersion  = "0.13.1"
 	typeScriptAPIVersion      = "6.0.2"
 	typeScriptVersion         = "7.0.2"
-	tanStackQueryVersion      = "5.108.4"
+	tanStackQueryVersion      = "5.108.7"
 	zodVersion                = "4.6.7"
 	reactVersion              = "19.3.1"
 	oapiCodegenVersion        = "v2.9.0"
-	oapiCodegenRuntimeVersion = "v1.9.1"
+	oapiCodegenRuntimeVersion = "v1.10.0"
 	openAPIAsyncExtension     = "x-loom-async"
 )
 

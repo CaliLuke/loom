@@ -1401,11 +1401,14 @@ credentials or ordinary fields feed several explicit transport mappings. The
 single payload value supplies every mapping. Body flags remain separate; direct
 field flags keep their existing precedence. Regenerate to remove duplicate flags.
 
-HTTP mappings reject different fields sharing a header, query or cookie name;
-headers compare case-insensitively. This includes inferred Authorization mappings.
-Map independent credentials to distinct locations, for example
+Use headers for reusable credentials in new HTTP APIs. Use an explicit query
+mapping when an existing contract requires it.
+
+HTTP mappings reject different fields sharing a header, query or cookie name.
+Header names compare case-insensitively, including inferred Authorization
+mappings. Map independent credentials to distinct locations, such as
 `Header("key:X-API-Key")` beside a JWT in Authorization. Basic OR Bearer may share
-Authorization with optional payload credentials; their framing distinguishes them.
+Authorization with optional payload credentials because their framing distinguishes them.
 The same source and encoding may be reused. Correct collisions and regenerate.
 Only selected security credentials are implicitly excluded from the request body.
 
@@ -1969,7 +1972,7 @@ Callbacks must return. Producer calls and application Ack remain caller-owned,
 so give them suitable contexts/client limits and finish them separately. See
 `docs/pulse.md` for lifecycle and deadline limits.
 
-Use the latest stable Redis release, currently 8.12.0; older releases are unsupported.
+Use the latest stable Redis release, currently 8.12.2; older releases are unsupported.
 Pool protocol 4 requires stopping all protocol 3 workers and other writers of shared
 maps before restart. First admission advances the marker atomically while preserving
 jobs, scheduler intent, counters and map TTLs; do not tear down that state merely to
