@@ -12,7 +12,7 @@ inputs rather than active application dependency baselines.
 |---|---|
 | Go toolchain | Go 1.27.5 in the root and all seven active nested modules |
 | Transport and OpenAPI libraries | Smithy Go v1.30.0, gRPC v1.86.0, libopenapi v0.45.3 |
-| Telemetry | OpenTelemetry core v1.48.0, OTLP log exporters v0.24.0, gRPC instrumentation v0.73.0, OTLP protocol modules v1.12.0 |
+| Telemetry | OpenTelemetry core v1.48.0, OTLP log exporters v0.24.0, HTTP and gRPC instrumentation v0.73.0, OTLP protocol modules v1.12.0 |
 | Go support libraries | x/mod v0.44.0, x/net v0.65.0, x/sys v0.51.0, x/term v0.49.0, x/text v0.45.0, x/tools v0.54.0 |
 | SQLite support libraries | libc v1.83.2, memory v1.13.2, go-strftime v1.2.1 with SQLite v1.64.0 |
 | Build and contract tools | golangci-lint v2.16.0, protoc 37.0, Node.js 26.15.0 LTS, TanStack React Query 5.108.7, oapi-codegen runtime v1.10.0 |
@@ -24,12 +24,9 @@ uses the strict document lookup fix from [PR #1083](https://github.com/daveshanl
 Use a tagged release when it includes the fix and passes both the CLI and
 resource-adapter checks.
 
-HTTP instrumentation remains on otelhttp v0.72.0. Version v0.73.0 includes
-the raw query in server span attributes at sampling time, with a fixed list
-of redacted parameter names. Adopt a release that can omit server `url.query`
-before sampling and passes the middleware query regression. See [otelhttp #10611](https://github.com/open-telemetry/opentelemetry-go-contrib/issues/10611).
-The [production guide](../../../../docs/production.md) records the gRPC
-telemetry changes.
+The [production guide](../../../../docs/production.md) records the HTTP and
+gRPC telemetry changes, including query capture, client span names, and metric
+opt-ins.
 
 [Go](https://go.dev/doc/devel/release#go1.27.5),
 [Smithy Go](https://github.com/aws/smithy-go/releases/tag/v1.30.0),

@@ -77,11 +77,13 @@ func TestNilPropagatorsUseGlobalPropagator(t *testing.T) {
 func TestWrapHTTPClientServiceNameNamesSpans(t *testing.T) {
 	cases := []struct {
 		name        string
+		method      string
 		serviceName string
 		want        string
 	}{
-		{name: "service name", serviceName: "github", want: "GET github"},
-		{name: "empty keeps otelhttp default", want: "HTTP GET"},
+		{name: "service name", method: http.MethodGet, serviceName: "github", want: "GET github"},
+		{name: "standard method", method: http.MethodGet, want: "GET"},
+		{name: "nonstandard method", method: "PROBE", want: "HTTP"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,7 +97,7 @@ func TestWrapHTTPClientServiceNameNamesSpans(t *testing.T) {
 				TracerProvider: traceHarness.Provider,
 			})
 
-			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, ts.URL, nil)
+			req, err := http.NewRequestWithContext(t.Context(), tc.method, ts.URL, nil)
 			require.NoError(t, err)
 			resp, err := client.Do(req)
 			require.NoError(t, err)

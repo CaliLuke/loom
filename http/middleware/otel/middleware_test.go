@@ -18,22 +18,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type queryOmissionSampler struct {
-	t *testing.T
-}
-
-func (s queryOmissionSampler) ShouldSample(p sdktrace.SamplingParameters) sdktrace.SamplingResult {
-	require.NotContains(s.t, spanAttributes(p.Attributes), "url.query")
-	return sdktrace.SamplingResult{Decision: sdktrace.RecordAndSample}
-}
-
-func (queryOmissionSampler) Description() string { return "assert query omission" }
-
-func TestMiddlewareNamesSpanByRouteAndOmitsQuery(t *testing.T) {
+func TestMiddlewareNamesSpanByRouteAndRecordsQuery(t *testing.T) {
 	t.Parallel()
 
 	recorder := tracetest.NewSpanRecorder()
-	tp := sdktrace.NewTracerProvider(sdktrace.WithSampler(queryOmissionSampler{t: t}))
+	tp := sdktrace.NewTracerProvider()
 	tp.RegisterSpanProcessor(recorder)
 	t.Cleanup(func() {
 		require.NoError(t, tp.Shutdown(context.Background()))
@@ -42,18 +31,18 @@ func TestMiddlewareNamesSpanByRouteAndOmitsQuery(t *testing.T) {
 	mux := loomhttp.NewMuxer()
 	mux.Use(Middleware("users-service", otelhttp.WithTracerProvider(tp)))
 	mux.Handle(stdhttp.MethodGet, "/users/{id}", func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
-		require.Equal(t, "demo-only", r.URL.Query().Get("ticket"))
+		require.Equal(t, "compact", r.URL.Query().Get("view"))
 		w.WriteHeader(stdhttp.StatusNoContent)
 	})
 
-	req := httptest.NewRequest(stdhttp.MethodGet, "/users/42?ticket=demo-only", nil)
+	req := httptest.NewRequest(stdhttp.MethodGet, "/users/42?view=compact", nil)
 	res := httptest.NewRecorder()
 	mux.ServeHTTP(res, req)
 
 	spans := recorder.Ended()
 	require.Len(t, spans, 1)
 	require.Equal(t, "GET /users/{id}", spans[0].Name())
-	require.NotContains(t, spanAttributes(spans[0].Attributes()), "url.query")
+	require.Equal(t, attribute.StringValue("view=compact"), spanAttributes(spans[0].Attributes())["url.query"])
 }
 
 func TestWrapClientCreatesClientSpan(t *testing.T) {

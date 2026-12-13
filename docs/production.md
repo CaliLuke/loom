@@ -243,6 +243,11 @@ func main() {
 
 `HTTPMetricMode` controls whether HTTP transport metrics come from the official
 OpenTelemetry HTTP instrumentation, a custom recorder, both, or neither.
+With `otelhttp` v0.73, enable HTTP body-size metrics by listing their names in
+`OTEL_GO_X_HTTP_METRICS_OPTIN`. To include `url.scheme` on client metrics, add
+it to `OTEL_GO_X_HTTP_METRIC_ATTRIBUTES_OPTIN`. HTTP server metrics derive
+address and port from the server name configured in `otelhttp`.
+
 A successful `loomotel.New` call publishes `rt.Propagators` as the global
 propagator. When `Propagators` is nil in `HTTPConfig`, `HTTPClientConfig`, or
 `GRPCConfig`, the instrumentation uses the global propagator obtained when it
@@ -250,10 +255,12 @@ is constructed, so call `loomotel.New` (or `otel.SetTextMapPropagator`) first.
 `loomotel.New` replaces any global propagator registered earlier; to keep it,
 pass `Propagators: otel.GetTextMapPropagator()` to `loomotel.New`.
 `HTTPClientConfig.ServiceName` names the downstream dependency in client span
-names (`{method} {ServiceName}`, such as `GET github`), and an empty name keeps
-the default `HTTP {method}` span name. Use
+names such as `GET github`. With an empty service name, the span name is the
+standard HTTP method, such as `GET`, or `HTTP` for other methods. Update span
+filters that match the former `HTTP GET` format. Use
 `loomotel.AddHTTPAttributes(ctx, ...)` from downstream middleware to attach
-request-scoped transport attributes after the span has started.
+request-scoped transport attributes after the span has started. HTTP server
+spans now include `url.query` for requests with a nonempty query string.
 
 For gRPC, prefer `loomotel.GRPCServerOption(...)` and
 `loomotel.GRPCClientOption(...)`. Update span and metric queries from
