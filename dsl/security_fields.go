@@ -91,7 +91,7 @@ func PasswordField(tag any, name string, args ...any) {
 //	    })
 //	    HTTP(func() {
 //	        GET("/")
-//	        Param("key:k")
+//	        Header("key:X-API-Key")
 //	    })
 //	})
 func APIKey(scheme, name string, args ...any) {

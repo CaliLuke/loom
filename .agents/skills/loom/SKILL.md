@@ -1401,11 +1401,14 @@ credentials or ordinary fields feed several explicit transport mappings. The
 single payload value supplies every mapping. Body flags remain separate; direct
 field flags keep their existing precedence. Regenerate to remove duplicate flags.
 
-HTTP mappings reject different fields sharing a header, query or cookie name;
-headers compare case-insensitively. This includes inferred Authorization mappings.
-Map independent credentials to distinct locations, for example
+Use headers for reusable credentials in new HTTP APIs. Use an explicit query
+mapping when an existing contract requires it.
+
+HTTP mappings reject different fields sharing a header, query or cookie name.
+Header names compare case-insensitively, including inferred Authorization
+mappings. Map independent credentials to distinct locations, such as
 `Header("key:X-API-Key")` beside a JWT in Authorization. Basic OR Bearer may share
-Authorization with optional payload credentials; their framing distinguishes them.
+Authorization with optional payload credentials because their framing distinguishes them.
 The same source and encoding may be reused. Correct collisions and regenerate.
 Only selected security credentials are implicitly excluded from the request body.
 

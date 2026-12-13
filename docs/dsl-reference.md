@@ -3064,10 +3064,14 @@ var APIKeyAuth = APIKeySecurity("api_key", func() {
 })
 ```
 
-An HTTP endpoint reads the API key from a header, a query string parameter or
-a cookie. A design that reads it from a path parameter, a `Param` that a route
-wildcard names, is rejected, because an OpenAPI API key security scheme cannot
-name a path parameter.
+Use an HTTP header for reusable API keys in new APIs. URLs can appear in logs,
+traces, and browser history. `Header("key:X-API-Key")` gives the key its own
+header when the endpoint also uses a bearer token in `Authorization`.
+
+Use `Param` or `Cookie` to match an existing contract that specifies a query
+parameter or cookie for its API key. Loom rejects a `Param` that a route wildcard
+names because OpenAPI API key schemes support headers, query parameters, and
+cookies.
 
 #### Basic Authentication
 
@@ -3137,7 +3141,8 @@ Method("doubly_secure", func() {
     
     HTTP(func() {
         POST("/secure")
-        Param("key:k")
+        Header("token:Authorization")
+        Header("key:X-API-Key")
     })
 })
 ```
