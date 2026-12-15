@@ -627,39 +627,3 @@ func NewMethodEndpoint(s Service) loom.Endpoint {
 	}
 }
 `
-
-var EndpointStreamingWithInterceptor = `// Endpoints wraps the "ServiceStreamingWithInterceptor" service endpoints.
-type Endpoints struct {
-	Method loom.Endpoint
-}
-
-// MethodEndpointInput holds both the payload and the server stream of the
-// "Method" method.
-type MethodEndpointInput struct {
-	// Stream is the server stream used by the "Method" method to send data.
-	Stream MethodServerStream
-}
-
-// NewEndpoints wraps the methods of the "ServiceStreamingWithInterceptor" service
-// with endpoints.
-func NewEndpoints(s Service, i ServerInterceptors) *Endpoints {
-	return &Endpoints{
-		Method: WrapMethodEndpoint(NewMethodEndpoint(s), i),
-	}
-}
-
-// Use applies the given middleware to all the "ServiceStreamingWithInterceptor"
-// service endpoints.
-func (e *Endpoints) Use(m func(loom.Endpoint) loom.Endpoint) {
-	e.Method = m(e.Method)
-}
-
-// NewMethodEndpoint returns an endpoint function that calls the method "Method"
-// of service "ServiceStreamingWithInterceptor".
-func NewMethodEndpoint(s Service) loom.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		ep := req.(*MethodEndpointInput)
-		return nil, s.Method(ctx, ep.Stream)
-	}
-}
-`
