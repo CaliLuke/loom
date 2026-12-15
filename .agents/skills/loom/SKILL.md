@@ -97,7 +97,9 @@ checks identity before typed decoding. Shutdown drains calls and continues
 cleanup after a waiter is cancelled; the roles cannot restart. Native
 transactions and cancellation remain on the caller-owned path. Producers
 instrument operations with wrappers; workers use native hooks.
-Selvedge v0.8.1 needs Go 1.27.3 and preserves the v0.7.0 database schema.
+Selvedge v0.9.0 requires Go 1.27.3 or later. SQLite and PostgreSQL apply
+migration `20261214000000` by default. If you manage migrations externally,
+[apply it before starting upgraded producers or workers](../../../docs/execution.md#upgrading-from-selvedge-v081).
 
 ## Core Workflow
 

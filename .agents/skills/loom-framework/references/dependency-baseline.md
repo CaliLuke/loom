@@ -6,6 +6,20 @@ consumer/linter pins, Node/AJV, CI action majors, and Redis/PostgreSQL images.
 Historical reproduction modules and proof toolchains remain reproducibility
 inputs rather than active application dependency baselines.
 
+## December 14, 2026 Selvedge update
+
+The root module pins [Selvedge v0.9.0](https://github.com/CaliLuke/selvedge/releases/tag/v0.9.0).
+See the [execution guide](../../../../docs/execution.md#upgrading-from-selvedge-v081)
+for migration `20261214000000`. The optional SurrealDB module remains outside
+the dependency graph.
+
+With Go 1.27.5, `go test -race -count=1 ./execution/...` and
+`make test-workflow-postgres` passed. On SQLite and PostgreSQL 19.0, the
+durable example built with v0.8.1 completed one job and queued another.
+Opening each database with the v0.9.0 producer backfilled the history count,
+preserved the completed result and reconciled both IDs on resubmission.
+The v0.9.0 worker completed the queued job.
+
 ## December 12, 2026 update
 
 | Area | Selected versions |
