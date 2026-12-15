@@ -3,7 +3,7 @@ module github.com/CaliLuke/loom
 go 1.27.5
 
 require (
-	github.com/CaliLuke/selvedge v0.8.1
+	github.com/CaliLuke/selvedge v0.9.0
 	github.com/alecthomas/kong v1.17.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/aws/smithy-go v1.30.0

@@ -28,7 +28,7 @@ backends' retry or cancellation behavior identical.
 ## Selvedge
 
 `github.com/CaliLuke/loom/execution/selvedge` adapts these activities to Selvedge
-v0.8.1. Create an activity registry with `selvedge.New(app)` and register all
+v0.9.0. Create an activity registry with `selvedge.New(app)` and register all
 handlers before `app.Start`. The app remains caller-owned: the adapter never
 starts or stops it. Register through the typed `selvedge.Register` function so
 Selvedge retains the concrete input and output types and owns their codecs.
@@ -46,15 +46,20 @@ including maximum retry intervals and non-retryable error predicates. That path
 preserves native defaults and error types. Agent-specific error conversion and
 timeout categories belong in the consuming adapter.
 
-The caller-owned path keeps workflows, start options, status inspection,
-cancellation requests and transaction-bound submission on the native Selvedge API. In particular, passing
-the existing transaction context to native `StartWorkflow` keeps admission in
-that transaction. The activity adapter neither starts another transaction nor
-turns submission into a separate background call.
+The caller-owned path keeps workflows, start options, status inspection and
+cancellation requests on the native Selvedge API. For the built-in SQL stores,
+pass the existing transaction context to native `StartWorkflow` to keep admission
+in that transaction.
 
-Selvedge v0.8.1 requires Go 1.27.3. It uses the v0.7.0 database schema;
-there is no schema migration for this upgrade. Earlier development schemas
-have no supported migration path.
+### Upgrading from Selvedge v0.8.1
+
+Selvedge v0.9.0 requires Go 1.27.3 or later. On SQLite and PostgreSQL, the
+first producer or worker to start applies migration `20261214000000` by
+default. Allow time for a one-time count of existing workflow history.
+If you manage migrations externally, apply the
+[migration for your database](https://github.com/CaliLuke/selvedge/tree/v0.9.0/internal/migrations/sql)
+before starting any upgraded process. Earlier development schemas have no
+supported migration path.
 
 ## Adapter authors
 
@@ -154,13 +159,18 @@ Running status do not establish that any worker has registered this name.
 
 ### Ownership and deployment
 
-Selvedge owns persistence, dispatch, leases, retries, codecs and migrations.
+Selvedge owns persistence, dispatch, leases, retries and codecs.
 The application owns handler logic, IDs, migration deployment and payload
-compatibility. Automatic migration is the native default; with
+compatibility. For built-in SQL stores, Selvedge runs migrations by default. With
 `sv.WithAutoMigrate(false)`, initialization checks connectivity/configuration
 but does not validate schema compatibility. Apply migrations before using that
 configuration. SQLite workers in separate processes rely on polling;
 PostgreSQL also supports LISTEN/NOTIFY. No cross-process wake latency is promised.
+
+Both `NewProducer` and `NewWorker` accept `sv.WithBackend(open)` for a
+[custom store](https://github.com/CaliLuke/selvedge/blob/v0.9.0/docs/backends.md).
+The last of `sv.WithDatabase` and `sv.WithBackend` wins. Custom stores manage
+their own schemas. Each role needs a store it can close independently.
 
 Worker options include native `sv.WithHooks` and telemetry hooks. Producers
 never invoke workflow hooks, including OnWorkflowStart; instrument their client
