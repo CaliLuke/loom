@@ -2,19 +2,78 @@ package codegen
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/CaliLuke/loom/expr"
+	"github.com/CaliLuke/loom/internal/testingx"
 	"github.com/CaliLuke/loom/internal/testprocess"
 )
 
 type importPluginType struct {
 	*expr.UserTypeExpr
+}
+
+func TestGatherAttributeImportsAny(t *testing.T) {
+	raw := &expr.AttributeExpr{Type: expr.Any}
+	named := &expr.AttributeExpr{Type: &expr.UserTypeExpr{TypeName: "Raw", AttributeExpr: raw}}
+	custom := &expr.AttributeExpr{Type: expr.Any, Meta: expr.MetaExpr{
+		"struct:field:type": {"stdtime.Time", "time", "stdtime"},
+	}}
+	text := &expr.AttributeExpr{Type: expr.String}
+	mapping := func(key, value *expr.AttributeExpr) *expr.AttributeExpr {
+		return &expr.AttributeExpr{Type: &expr.Map{KeyType: key, ElemType: value}}
+	}
+	runtimeImport := []*ImportSpec{{Name: "loom", Path: "github.com/CaliLuke/loom/pkg"}}
+	timeImport := []*ImportSpec{{Name: "stdtime", Path: "time"}}
+	dir := t.TempDir()
+	args := []string{"build"}
+	for i, tc := range []struct {
+		name    string
+		att     *expr.AttributeExpr
+		want    string
+		imports []*ImportSpec
+	}{
+		{"direct", raw, "loom.JSONValue", runtimeImport},
+		{"nullable", &expr.AttributeExpr{Type: expr.Any, Nullable: true}, "loom.Nullable[loom.JSONValue]", runtimeImport},
+		{"array of maps", &expr.AttributeExpr{Type: &expr.Array{ElemType: mapping(text, raw)}}, "[]map[string]loom.JSONValue", runtimeImport},
+		{"key only", mapping(raw, text), "map[any]string", nil},
+		{"named key", mapping(named, text), "map[any]string", nil},
+		{"same key and value", mapping(raw, raw), "map[any]loom.JSONValue", runtimeImport},
+		{"custom key and raw value", mapping(custom, raw), "map[stdtime.Time]loom.JSONValue", []*ImportSpec{runtimeImport[0], timeImport[0]}},
+		{"custom value", custom, "stdtime.Time", timeImport},
+		{"custom key", mapping(custom, text), "map[stdtime.Time]string", timeImport},
+		{"local override", &expr.AttributeExpr{Type: expr.Any, Meta: expr.MetaExpr{"struct:field:type": {"string"}}}, "string", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := NewNameScope()
+			def := scope.GoTypeDef(tc.att, true, false)
+			require.Equal(t, tc.want, def)
+			require.Equal(t, def, scope.GoTypeRef(tc.att))
+			imports := GatherAttributeImports("example.com/gen", tc.att)
+			require.Equal(t, tc.imports, imports)
+			var source strings.Builder
+			source.WriteString("package specimen\n")
+			for _, spec := range imports {
+				source.WriteString("import " + spec.Code() + "\n")
+			}
+			source.WriteString(fmt.Sprintf("type Value%d = %s\n", i, def))
+			path := filepath.Join(dir, fmt.Sprintf("value%d.go", i))
+			require.NoError(t, os.WriteFile(path, []byte(source.String()), 0o600))
+			args = append(args, path)
+		})
+	}
+	if !t.Failed() && len(args) > 1 {
+		output, err := testingx.RunCmd(testingx.RepoRoot(), "go", args...)
+		require.NoError(t, err, output)
+	}
 }
 
 func TestGatherAttributeImportsRecursive(t *testing.T) {
@@ -62,6 +121,19 @@ func TestGatherAttributeImportsGraph(t *testing.T) {
 	}{
 		{name: "nil"},
 		{name: "native", attribute: &expr.AttributeExpr{Type: expr.String}},
+		{
+			name: "raw JSON in union and additional members",
+			attribute: &expr.AttributeExpr{
+				Type: &expr.Object{
+					{Name: "choice", Attribute: &expr.AttributeExpr{Type: &expr.Union{TypeName: "Choice", Values: []*expr.NamedAttributeExpr{
+						{Name: "raw", Attribute: &expr.AttributeExpr{Type: expr.Any}},
+						{Name: "custom", Attribute: importMetaAttribute("variant")},
+					}}}},
+				},
+				AdditionalAttributes: &expr.AttributeExpr{Type: expr.Any},
+			},
+			expected: []*ImportSpec{{Path: "example.com/variant"}, LoomImport("")},
+		},
 		{name: "metadata only", attribute: &expr.AttributeExpr{Meta: expr.MetaExpr{"struct:field:type": {"custom.Value", "example.com/metadata"}}}, expected: []*ImportSpec{{Path: "example.com/metadata"}}},
 		{
 			name: "shared occurrences",

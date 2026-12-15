@@ -11,16 +11,22 @@ import (
 // element (e.g. HTTP header). required is true if the attribute is required.
 type MappedAttributeWalker func(name, elem string, required bool, a *expr.AttributeExpr) error
 
+type attributeWalker struct {
+	visit      func(*expr.AttributeExpr) error
+	skipMapKey func(*expr.AttributeExpr) bool
+	seen       map[string]bool
+}
+
 // Walk traverses the data structure recursively and calls the given function
 // once on each attribute starting with a.
 func Walk(a *expr.AttributeExpr, walker func(*expr.AttributeExpr) error) error {
-	return walk(a, walker, make(map[string]bool))
+	return attributeWalker{visit: walker, seen: make(map[string]bool)}.walk(a)
 }
 
 // WalkType traverses the data structure recursively and calls the given function
 // once on each attribute starting with the user type attribute.
 func WalkType(u expr.UserType, walker func(*expr.AttributeExpr) error) error {
-	return walk(u.Attribute(), walker, map[string]bool{u.ID(): true})
+	return attributeWalker{visit: walker, seen: map[string]bool{u.ID(): true}}.walk(u.Attribute())
 }
 
 // WalkMappedAttr iterates over the mapped attributes. It calls the given
@@ -39,43 +45,45 @@ func WalkMappedAttr(ma *expr.MappedAttributeExpr, it MappedAttributeWalker) erro
 
 // Recursive implementation of the Walk methods. Takes care of avoiding infinite
 // recursions by keeping track of types that have already been walked.
-func walk(at *expr.AttributeExpr, walker func(*expr.AttributeExpr) error, seen map[string]bool) error {
+func (w attributeWalker) walk(at *expr.AttributeExpr) error {
 	if at == nil {
 		return nil
 	}
-	if err := walker(at); err != nil {
+	if err := w.visit(at); err != nil {
 		return err
 	}
 	walkUt := func(ut expr.UserType) error {
-		if _, ok := seen[ut.ID()]; ok {
+		if _, ok := w.seen[ut.ID()]; ok {
 			return nil
 		}
-		seen[ut.ID()] = true
-		return walk(ut.Attribute(), walker, seen)
+		w.seen[ut.ID()] = true
+		return w.walk(ut.Attribute())
 	}
 	switch actual := at.Type.(type) {
 	case nil, expr.Primitive:
 		return nil
 	case *expr.Array:
-		return walk(actual.ElemType, walker, seen)
+		return w.walk(actual.ElemType)
 	case *expr.Map:
-		if err := walk(actual.KeyType, walker, seen); err != nil {
-			return err
+		if w.skipMapKey == nil || !w.skipMapKey(actual.KeyType) {
+			if err := w.walk(actual.KeyType); err != nil {
+				return err
+			}
 		}
-		return walk(actual.ElemType, walker, seen)
+		return w.walk(actual.ElemType)
 	case *expr.Union:
 		for _, nat := range actual.Values {
-			if err := walk(nat.Attribute, walker, seen); err != nil {
+			if err := w.walk(nat.Attribute); err != nil {
 				return err
 			}
 		}
 	case *expr.Object:
 		for _, cat := range *actual {
-			if err := walk(cat.Attribute, walker, seen); err != nil {
+			if err := w.walk(cat.Attribute); err != nil {
 				return err
 			}
 		}
-		return walk(at.AdditionalAttributes, walker, seen)
+		return w.walk(at.AdditionalAttributes)
 	case *expr.ResultTypeExpr:
 		return walkUt(actual.UserTypeExpr)
 	case expr.UserType:

@@ -234,20 +234,35 @@ func (s *NameScope) goValueTypeDefWithPkgOverride(att *expr.AttributeExpr, ptr, 
 }
 
 func primitiveTypeDef(att *expr.AttributeExpr, actual expr.Primitive) string {
-	if t, _ := GetMetaType(att); t != "" {
+	if t, _ := attributeTypeBinding(att); t != "" {
 		return t
-	}
-	if actual.Kind() == expr.AnyKind {
-		return "loom.JSONValue"
 	}
 	return GoNativeTypeName(actual)
 }
 
+// attributeTypeBinding pairs an authored Go type or the default raw JSON
+// carrier with its import. Native primitives need neither.
+func attributeTypeBinding(att *expr.AttributeExpr) (string, *ImportSpec) {
+	name, imported := GetMetaType(att)
+	if name == "" && att.Type == expr.Any {
+		return "loom.JSONValue", LoomImport("")
+	}
+	return name, imported
+}
+
+// builtinAnyKey reports whether the key renders as comparable Go any,
+// including when its named declaration would otherwise use loom.JSONValue.
+func builtinAnyKey(att *expr.AttributeExpr) bool {
+	if att == nil || !expr.IsAny(att.Type) {
+		return false
+	}
+	name, _ := GetMetaType(att)
+	return name == ""
+}
+
 func (s *NameScope) mapKeyTypeDef(att *expr.AttributeExpr, ptr, useDefault bool, pkg, targetPkg string) string {
-	if expr.IsAny(att.Type) {
-		if metaType, _ := GetMetaType(att); metaType == "" {
-			return "any"
-		}
+	if builtinAnyKey(att) {
+		return "any"
 	}
 	return s.collectionElemTypeDef(att, ptr, useDefault, pkg, targetPkg)
 }
@@ -434,9 +449,6 @@ func (s *NameScope) goFullTypeName(att *expr.AttributeExpr, pkg string, pkgName 
 func (s *NameScope) goFullValueTypeName(att *expr.AttributeExpr, pkg string, pkgName func(*Location) string) string {
 	switch actual := att.Type.(type) {
 	case expr.Primitive:
-		if t, _ := GetMetaType(att); t != "" {
-			return t
-		}
 		return primitiveTypeDef(att, actual)
 	case *expr.Array:
 		return "[]" + s.goFullCollectionElemTypeRef(actual.ElemType, s.pkgWithDefault(actual.ElemType.Type, pkg, pkgName), pkgName)
@@ -462,10 +474,8 @@ func (s *NameScope) goFullCollectionElemTypeRef(att *expr.AttributeExpr, pkg str
 }
 
 func (s *NameScope) goFullMapKeyTypeName(att *expr.AttributeExpr, pkg string, pkgName func(*Location) string) string {
-	if expr.IsAny(att.Type) {
-		if metaType, _ := GetMetaType(att); metaType == "" {
-			return "any"
-		}
+	if builtinAnyKey(att) {
+		return "any"
 	}
 	return s.goFullTypeRef(att, pkg, pkgName)
 }

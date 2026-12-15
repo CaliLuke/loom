@@ -203,15 +203,16 @@ func GetMetaTypeImports(att *expr.AttributeExpr) []*ImportSpec {
 }
 
 // GatherAttributeImports collects import specifications required by the given
-// attribute, including meta-type imports and user types placed in external
-// generated packages.
+// attribute and its reachable declarations, including custom types, external
+// generated packages and the Loom runtime for Any values rendered as
+// loom.JSONValue. Keys rendered as Go any need no import.
 func GatherAttributeImports(genpkg string, att *expr.AttributeExpr) []*ImportSpec {
 	if att == nil {
 		return nil
 	}
 	uniq := make(map[string]*ImportSpec)
-	if err := Walk(att, func(attribute *expr.AttributeExpr) error {
-		if _, imported := GetMetaType(attribute); imported != nil && imported.Path != "" {
+	visit := func(attribute *expr.AttributeExpr) error {
+		if _, imported := attributeTypeBinding(attribute); imported != nil && imported.Path != "" {
 			uniq[imported.Path] = imported
 		}
 		if location := UserTypeLocation(attribute.Type); location != nil && location.RelImportPath != "" {
@@ -222,7 +223,9 @@ func GatherAttributeImports(genpkg string, att *expr.AttributeExpr) []*ImportSpe
 			uniq[imported.Path] = imported
 		}
 		return nil
-	}); err != nil {
+	}
+	walker := attributeWalker{visit: visit, skipMapKey: builtinAnyKey, seen: make(map[string]bool)}
+	if err := walker.walk(att); err != nil {
 		panic(fmt.Errorf("gather attribute imports: %w", err))
 	}
 	if len(uniq) == 0 {
