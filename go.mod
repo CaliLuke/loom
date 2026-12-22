@@ -6,7 +6,7 @@ require (
 	github.com/CaliLuke/selvedge v0.9.0
 	github.com/alecthomas/kong v1.17.0
 	github.com/alicebob/miniredis/v2 v2.41.0
-	github.com/aws/smithy-go v1.30.0
+	github.com/aws/smithy-go v1.31.2
 	github.com/dave/jennifer v1.7.1
 	github.com/dimfeld/httppath v0.0.0-20170720192232-ee938bf73598
 	github.com/felixge/httpsnoop v1.1.0
