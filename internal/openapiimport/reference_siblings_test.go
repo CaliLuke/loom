@@ -120,7 +120,7 @@ func validateReferenceSpec(t *testing.T, module string) {
 	require.NoError(t, err)
 	_, err = parsed.BuildV3Model()
 	require.NoError(t, err)
-	generate := exec.Command(filepath.Join(module, "loom"), "gen", "example.com/imported/design", "-o", ".")
+	generate := exec.Command(loomBinary(t), "gen", "example.com/imported/design", "-o", ".")
 	generate.Dir = module
 	output, err := generate.CombinedOutput()
 	require.NoError(t, err, string(output))

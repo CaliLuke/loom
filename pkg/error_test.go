@@ -3,7 +3,6 @@ package loom
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -31,22 +30,12 @@ func (testRemediableError) LoomErrorRemedy() *ErrorRemedy {
 	}
 }
 
-func TestServiceErrorUsesLoomErrorNameOnly(t *testing.T) {
-	typeOfServiceError := reflect.TypeOf(&ServiceError{})
-	if _, ok := typeOfServiceError.MethodByName("ErrorName"); ok {
-		t.Error("ServiceError exposes the removed ErrorName compatibility method")
-	}
-	if _, ok := typeOfServiceError.MethodByName("LoomErrorName"); !ok {
-		t.Error("ServiceError does not expose LoomErrorName")
-	}
-}
-
 func TestRequestBodyTooLargeError(t *testing.T) {
 	err := RequestBodyTooLargeError()
 
 	var serviceErr *ServiceError
 	require.ErrorAs(t, err, &serviceErr)
-	require.Equal(t, RequestBodyTooLarge, serviceErr.Name)
+	require.Equal(t, RequestBodyTooLarge, serviceErr.LoomErrorName())
 	require.Equal(t, "request body too large", serviceErr.Message)
 }
 

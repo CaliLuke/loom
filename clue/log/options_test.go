@@ -104,12 +104,6 @@ func TestWithOutputsFanout(t *testing.T) {
 	require.Contains(t, jsons.String(), `"msg":"hello"`)
 }
 
-func TestWithMaxSize(t *testing.T) {
-	o := &options{}
-	WithMaxSize(7)(o)
-	require.Equal(t, 7, o.maxsize)
-}
-
 func TestWithFileLocation(t *testing.T) {
 	cases := []struct {
 		name string

@@ -1,7 +1,6 @@
 package codegen
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -18,7 +17,7 @@ func TestTransportImportAliasReservationsCoverGeneratedImports(t *testing.T) {
 			// Their external imports therefore describe framework alias ownership.
 			names := testingx.ServicePackageImportNames(t, dir, modulePath+"/gen")
 			require.NotEmpty(t, names)
-			require.Empty(t, missingImportReservations(names, transportGeneratedImportNames))
+			require.Subset(t, transportGeneratedImportNames, names)
 		})
 	}
 }
@@ -40,29 +39,4 @@ func TestTransportMIMEServiceGeneratedModule(t *testing.T) {
 			runGoCommand(t, dir, "vet", "./...")
 		})
 	}
-}
-
-func TestMissingImportReservations(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		observed []string
-		want     []string
-	}{
-		{"all reserved", []string{"fmt"}, nil},
-		{"unreserved co-located alias", []string{"fmt", "loomdiagnostics"}, []string{"loomdiagnostics"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, missingImportReservations(tc.observed, []string{"fmt"}))
-		})
-	}
-}
-
-func missingImportReservations(observed, reserved []string) []string {
-	var missing []string
-	for _, name := range observed {
-		if !slices.Contains(reserved, name) {
-			missing = append(missing, name)
-		}
-	}
-	return missing
 }

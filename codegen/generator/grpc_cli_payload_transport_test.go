@@ -3,8 +3,6 @@ package generator
 import (
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	dsl "github.com/CaliLuke/loom/dsl"
 	grpctestdata "github.com/CaliLuke/loom/grpc/codegen/testdata"
 	"github.com/CaliLuke/loom/internal/testingx"
@@ -123,13 +121,14 @@ func TestGRPCClientCLIPayloadConversionsCompile(t *testing.T) {
 			})
 		}, true)},
 	}
+	batch := testingx.NewModuleBatch(t, loomModuleSource(t), "")
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
-			dir := buildGeneratedModule(t, "example.com/grpcclicli", c.DSL)
-			output, err := testingx.RunCmd(dir, "go", "vet", "./...")
-			require.NoError(t, err, output)
+			specimen := batch.Case(t, c.Name, "example.com/grpcclicli")
+			renderDesignFiles(t, specimen.Dir, specimen.ModulePath, c.DSL)
 		})
 	}
+	batch.Check(t)
 }
 
 // grpcCLIPayloadDSL returns a design with one gRPC method whose payload is the

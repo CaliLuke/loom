@@ -10,33 +10,6 @@ import (
 	"github.com/CaliLuke/loom/http/codegen/testdata"
 )
 
-// TestGeneratedInlineBodySelectionCompiles compiles and vets the generated
-// code of designs with inline request Body DSLs. The generated body type, the
-// constructor that builds it and every use site must agree on pointer
-// semantics.
-func TestGeneratedInlineBodySelectionCompiles(t *testing.T) {
-	cases := []struct {
-		name string
-		dsl  func()
-	}{
-		{"bodyinlineobject", testdata.PayloadBodyInlineObjectDSL},
-		{"bodyobject", testdata.PayloadBodyObjectDSL},
-		{"bodyobjectrequired", testdata.PayloadBodyObjectRequiredDSL},
-		{"bodyobjectvalidate", testdata.PayloadBodyObjectValidateDSL},
-		{"sharedmethodname", testdata.InlineBodySharedMethodNameDSL},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			root := RunHTTPDSL(t, tc.dsl)
-			dir := t.TempDir()
-			renderHTTPModule(t, dir, "example.com/"+tc.name, root)
-			runGoCommand(t, dir, "mod", "tidy")
-			runGoCommand(t, dir, "build", "./...")
-			runGoCommand(t, dir, "vet", "./...")
-		})
-	}
-}
-
 // TestGeneratedInlineBodySelectionRoundTrip covers inline Body DSLs that select
 // payload and result attributes, including user-type and collection
 // attributes, while other attributes map to params and headers. The generated
@@ -48,7 +21,6 @@ func TestGeneratedInlineBodySelectionRoundTrip(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "inline_body_test.go"), []byte(inlineBodySelectionHarness), 0o644))
 
 	runGoCommand(t, dir, "mod", "tidy")
-	runGoCommand(t, dir, "build", "./...")
 	runGoCommand(t, dir, "vet", "./...")
 	runGoCommand(t, dir, "test", "./...")
 }

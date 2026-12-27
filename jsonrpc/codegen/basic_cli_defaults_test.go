@@ -18,7 +18,6 @@ func TestBasicCLIDefaultsGenerated(t *testing.T) {
 	renderCodegenFiles(t, dir, ClientCLIFiles("example.com/basic/gen", CreateJSONRPCServices(root)))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "cli_defaults_test.go"), []byte(strings.NewReplacer("TRANSPORT", "jsonrpc", "MULTIPARTARGS", "").Replace(servicedata.BasicCLIDefaultsHarness)), 0o600))
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "build", "./...")
 	runGoJSONRPCTestCommand(t, dir, "vet", "./...")
 	runGoJSONRPCTestCommand(t, dir, "test", "-race", "./...")
 }

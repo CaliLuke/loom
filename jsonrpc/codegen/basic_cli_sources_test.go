@@ -9,21 +9,22 @@ import (
 	"github.com/stretchr/testify/require"
 
 	servicedata "github.com/CaliLuke/loom/codegen/service/testdata"
+	"github.com/CaliLuke/loom/internal/testingx"
 )
 
 func TestBasicCLISourcesGenerated(t *testing.T) {
+	batch := testingx.NewModuleBatch(t, resolveJSONRPCTestLoomModulePath(t, t.TempDir()), "")
 	for _, mapping := range []string{"basic", "query-header", "optional", "defaulted", "repeated", "ordinary-repeated", "scalar-body", "object-body"} {
 		t.Run(mapping, func(t *testing.T) {
-			dir := t.TempDir()
-			renderBasicCLISources(t, dir, mapping)
+			c := batch.Case(t, mapping, "example.com/sources")
+			root := RunJSONRPCDSL(t, servicedata.BasicCLISourcesDSL("jsonrpc", mapping))
+			renderJSONRPCModuleFiles(t, c.Dir, c.ModulePath+"/gen", root)
+			renderCodegenFiles(t, c.Dir, ClientCLIFiles(c.ModulePath+"/gen", CreateJSONRPCServices(root)))
 			harness := strings.NewReplacer("TRANSPORT", "jsonrpc", "MAPPING", mapping).Replace(servicedata.BasicCLISourcesHarness)
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "sources_test.go"), []byte(harness), 0o600))
-			runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-			runGoJSONRPCTestCommand(t, dir, "build", "./...")
-			runGoJSONRPCTestCommand(t, dir, "vet", "./...")
-			runGoJSONRPCTestCommand(t, dir, "test", "-race", "./...")
+			c.WriteFile(t, "sources_test.go", harness)
 		})
 	}
+	batch.Check(t)
 }
 
 func TestBasicCLISourceArtifacts(t *testing.T) {

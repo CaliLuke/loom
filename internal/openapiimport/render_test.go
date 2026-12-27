@@ -318,18 +318,12 @@ func requireRenderedDesignGenerates(t *testing.T, source []byte) string {
 	require.NoError(t, os.MkdirAll(designDir, 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(designDir, "design.go"), source, 0o600))
 
-	loomBin := filepath.Join(moduleDir, "loom")
-	build := exec.Command("go", "build", "-o", loomBin, "./cmd/loom")
-	build.Dir = repoRoot
-	output, err := build.CombinedOutput()
-	require.NoError(t, err, string(output))
-
 	tidy := exec.Command("go", "mod", "tidy")
 	tidy.Dir = moduleDir
-	output, err = tidy.CombinedOutput()
+	output, err := tidy.CombinedOutput()
 	require.NoError(t, err, string(output))
 
-	generate := exec.Command(loomBin, "gen", "example.com/imported/design", "-o", ".")
+	generate := exec.Command(loomBinary(t), "gen", "example.com/imported/design", "-o", ".")
 	generate.Dir = moduleDir
 	output, err = generate.CombinedOutput()
 	require.NoError(t, err, "%s\n%s", output, source)

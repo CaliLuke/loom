@@ -30,7 +30,6 @@ func TestJSONFieldNumericAlias(t *testing.T) {
 			harness := fmt.Sprintf(jsonFieldAliasHarness, test.name, test.name, test.validated)
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "wire_test.go"), []byte(harness), 0o600))
 			runGoCommand(t, dir, "mod", "tidy")
-			runGoCommand(t, dir, "build", "./...")
 			runGoCommand(t, dir, "vet", "./...")
 			runGoCommand(t, dir, "test", "./...")
 		})

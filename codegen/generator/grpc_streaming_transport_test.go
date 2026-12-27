@@ -3,16 +3,14 @@ package generator
 import (
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	dsl "github.com/CaliLuke/loom/dsl"
 	"github.com/CaliLuke/loom/internal/testingx"
 )
 
 // TestGRPCStreamingGeneratedCodeCompiles generates a gRPC service for every
 // streaming kind with and without a regular payload, runs protoc on the
-// emitted proto file, then builds and vets the generated packages. Every case
-// runs for a plain service name and for names whose package import aliases
+// emitted proto file, then builds and vets the generated packages. The alias
+// cases cover names whose package import aliases
 // differ from the alias Jennifer derives from an import path: an underscore
 // in the protobuf package (event_streamerpb) and an escaped astral rune
 // (U0001d49cstreamer) in the service and views packages.
@@ -38,15 +36,22 @@ func TestGRPCStreamingGeneratedCodeCompiles(t *testing.T) {
 		{"bidirectional-streaming-with-payload", "bidirectional", true},
 		{"bidirectional-streaming-without-payload", "bidirectional", false},
 	}
+	batch := testingx.NewModuleBatch(t, loomModuleSource(t), "")
 	for _, s := range services {
 		for _, c := range cases {
-			t.Run(s.Name+"/"+c.Name, func(t *testing.T) {
-				dir := buildGeneratedModule(t, "example.com/grpcstreaming", grpcStreamingDSL(s.Service, c.Kind, c.HasPayload))
-				output, err := testingx.RunCmd(dir, "go", "vet", "./...")
-				require.NoError(t, err, output)
+			// TestGRPCInitialSendPreservesCompletion already vets and exercises
+			// these four plain modules with real client completion assertions.
+			if s.Name == "plain" && (c.Kind == "client" || c.Kind == "bidirectional") {
+				continue
+			}
+			name := s.Name + "/" + c.Name
+			t.Run(name, func(t *testing.T) {
+				specimen := batch.Case(t, name, "example.com/grpcstreaming")
+				renderDesignFiles(t, specimen.Dir, specimen.ModulePath, grpcStreamingDSL(s.Service, c.Kind, c.HasPayload))
 			})
 		}
 	}
+	batch.Check(t)
 }
 
 // grpcStreamingDSL returns a design with one gRPC method on the service named

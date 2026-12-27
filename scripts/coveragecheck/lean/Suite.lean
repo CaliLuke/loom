@@ -1,13 +1,19 @@
 -- Pure ownership model for coveragecheck's distributed suite.
--- CI supplies a fixed package inventory and immutable source revision.
-def belongs (owner : Nat → Nat) (lane package : Nat) : Prop := owner package = lane
+-- CI supplies a fixed top-level test inventory and immutable source revision.
+def belongs (owner : Nat → Nat) (lane test : Nat) : Prop := owner test = lane
 
-theorem every_package_has_owner (owner : Nat → Nat) (package : Nat) :
-    belongs owner (owner package) package := rfl
+theorem every_test_has_owner (owner : Nat → Nat) (test : Nat) :
+    belongs owner (owner test) test := rfl
 
-theorem no_duplicate_owner (owner : Nat → Nat) (package a b : Nat)
-    (ha : belongs owner a package) (hb : belongs owner b package) : a = b := by
+theorem no_duplicate_owner (owner : Nat → Nat) (test a b : Nat)
+    (ha : belongs owner a test) (hb : belongs owner b test) : a = b := by
   exact ha.symm.trans hb
+
+-- A split package uses one predicate on the top-level test name. Go runs
+-- the matching side with -run and the complementary side with -skip.
+theorem complementary_filters (selectedName : Bool) :
+    (selectedName = true ∨ selectedName = false) ∧ ¬ (selectedName = true ∧ selectedName = false) := by
+  cases selectedName <;> simp
 
 -- Execution happens once in the owner lane. Race and coverage are observers
 -- of that execution, rather than independent executions of the same tests.

@@ -27,7 +27,6 @@ func TestExplicitEmptyBodyGenerated(t *testing.T) {
 		return
 	}
 	runGoCommand(t, dir, "mod", "tidy")
-	runGoCommand(t, dir, "build", "./...")
 	runGoCommand(t, dir, "vet", "./...")
 	runGoCommand(t, dir, "test", "-race", "-count=1", "./...")
 }

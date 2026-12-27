@@ -12,17 +12,21 @@ make test-ci-lane TEST_LANE=http COVERAGE_PARTS=/tmp/loom-coverage
 make test-ci-merge COVERAGE_PARTS=/tmp/loom-coverage
 ```
 
-Run all six lanes before merging: `http`, `grpc`, `generator`, `jsonrpc`,
-`importer`, and `remaining`. `packageLane` owns the partition; remaining receives
-new packages automatically. Discovery uses `go list -race` so race-only
-packages are included. Keep whole-package tests together for shuffled-order
-checks. `CI_SOURCE` defaults to the checked-out commit; CI checks out the same
+Run all eight lanes before merging. The `http` and `generator` lanes each
+have a complementary `-rest` lane. Each pair uses the same top-level name
+pattern with Go's `-run` and `-skip` flags, keeping subtests together. New tests
+fall on exactly one side, including fuzz seeds and examples. The `grpc`,
+`jsonrpc`, `importer` and `remaining` lanes run whole packages. New packages
+go to `remaining`. Discovery uses `go list -race` to include race-only packages.
+Use `make test-ci` locally for whole-package shuffling across both halves.
+
+`CI_SOURCE` defaults to the checked-out commit. CI checks out the same
 immutable revision for every lane and the merger. Do not combine results from
 different working trees or reuse results after modifying an uncommitted tree.
 
 Each successful lane writes profiles and then a completion manifest. The
-merger verifies every lane, exact source/configuration/package membership and
-profile digests before checking floors and publishing `cover.out`. A failed
+merger checks each lane's identity, source, configuration, package inventory
+and profile digests before checking floors and publishing `cover.out`. A failed
 retry removes the old completion marker. Aggregation never runs tests again.
 The artifact download is scoped to the current workflow run. Keep the workflow
 matrix aligned with `suiteLanes`; missing lanes fail aggregation.

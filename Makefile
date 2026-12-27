@@ -190,7 +190,7 @@ else
 	go run ./scripts/coveragecheck -suite -coverprofile=cover.out -test-timeout=$(LOOM_TEST_TIMEOUT)
 endif
 
-# CI distributes whole package suites; aggregation verifies every lane before
+# CI distributes disjoint suites. Aggregation verifies every lane before
 # evaluating consumer coverage. Race and shuffle run in the same invocation.
 test-ci-lane:
 	PATH="$(GOBIN_DIR):$$PATH" go run ./scripts/coveragecheck -lane="$(TEST_LANE)" -parts="$(COVERAGE_PARTS)" -source="$(CI_SOURCE)" -test-timeout=$(LOOM_TEST_TIMEOUT)

@@ -41,6 +41,15 @@ func runDesignHarness(t *testing.T, module string, design func(), harness string
 
 func renderDesignModule(t *testing.T, dir, module string, design func()) {
 	t.Helper()
+	renderDesignFiles(t, dir, module, design)
+	source := loomModuleSource(t)
+	goMod := fmt.Sprintf("module %s\n\ngo 1.27\n\nrequire github.com/CaliLuke/loom v1.10.0-alpha.9.0.20261013020843-063198a2f427\n\nreplace github.com/CaliLuke/loom => %s\n", module, source)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o600))
+}
+
+// renderDesignFiles leaves module ownership to the standalone or batched caller.
+func renderDesignFiles(t *testing.T, dir, module string, design func()) {
+	t.Helper()
 	root := codegen.RunDSL(t, design)
 	roots := []eval.Root{root}
 	genpkg := module + "/gen"
@@ -53,9 +62,6 @@ func renderDesignModule(t *testing.T, dir, module string, design func()) {
 		_, err := file.Render(dir)
 		require.NoError(t, err, file.Path)
 	}
-	source := loomModuleSource(t)
-	goMod := fmt.Sprintf("module %s\n\ngo 1.27\n\nrequire github.com/CaliLuke/loom v1.10.0-alpha.9.0.20261013020843-063198a2f427\n\nreplace github.com/CaliLuke/loom => %s\n", module, source)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o600))
 }
 
 func unionInUnionDSL() {

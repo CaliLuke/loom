@@ -10,6 +10,7 @@ import (
 
 	servicedata "github.com/CaliLuke/loom/codegen/service/testdata"
 	openapiv3 "github.com/CaliLuke/loom/http/codegen/openapi/v3"
+	"github.com/CaliLuke/loom/internal/testingx"
 )
 
 func TestBasicCLISourceOwnership(t *testing.T) {
@@ -55,18 +56,20 @@ func TestBasicCLISourceOwnership(t *testing.T) {
 }
 
 func TestBasicCLISourcesGenerated(t *testing.T) {
+	batch := testingx.NewModuleBatch(t, checkoutPinnedLoomModule(t), "")
 	for _, mapping := range []string{"basic", "query-header", "optional", "defaulted", "path-cookie", "repeated", "ordinary-repeated", "scalar-body", "object-body"} {
 		t.Run(mapping, func(t *testing.T) {
-			dir := t.TempDir()
-			renderBasicCLISources(t, dir, mapping)
+			c := batch.Case(t, mapping, "example.com/sources")
+			root := RunHTTPDSL(t, servicedata.BasicCLISourcesDSL("http", mapping))
+			files, err := openapiv3.Files(root)
+			require.NoError(t, err)
+			renderGeneratedFiles(t, c.Dir, files)
+			renderHTTPModuleFiles(t, c.Dir, c.ModulePath+"/gen", root)
 			harness := strings.NewReplacer("TRANSPORT", "http", "MAPPING", mapping).Replace(servicedata.BasicCLISourcesHarness)
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "sources_test.go"), []byte(harness), 0o600))
-			runGoCommand(t, dir, "mod", "tidy")
-			runGoCommand(t, dir, "build", "./...")
-			runGoCommand(t, dir, "vet", "./...")
-			runGoCommand(t, dir, "test", "-race", "./...")
+			c.WriteFile(t, "sources_test.go", harness)
 		})
 	}
+	batch.Check(t)
 }
 
 func TestBasicCLISourceArtifacts(t *testing.T) {

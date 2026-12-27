@@ -18,7 +18,6 @@ func TestJSONRPCWireBindingsGenerated(t *testing.T) {
 	runGoJSONRPCTestCommand(t, dir, "mod", "edit", "-require=github.com/CaliLuke/loom@v1.10.0-alpha.9.0.20261012201303-8c7d8d711b9e")
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "auth_test.go"), []byte(testdata.EffectiveWireBindingsHarness("jsonrpc")), 0o600))
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "build", "./...")
 	runGoJSONRPCTestCommand(t, dir, "vet", "./...")
 	runGoJSONRPCTestCommand(t, dir, "test", "-race", "./...")
 }

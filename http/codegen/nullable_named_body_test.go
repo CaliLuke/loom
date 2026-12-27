@@ -1,8 +1,6 @@
 package codegen
 
 import (
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,6 +9,7 @@ import (
 
 	. "github.com/CaliLuke/loom/dsl"
 	"github.com/CaliLuke/loom/expr"
+	"github.com/CaliLuke/loom/internal/testingx"
 )
 
 type nullableNamedBodyCase struct {
@@ -56,12 +55,14 @@ func TestNullableNamedPrimitiveBodyDeclaration(t *testing.T) {
 // TestNullableNamedPrimitiveBodyRoundTrip exercises all scalar body types through
 // generated clients and servers, including absent, null, value, and invalid input.
 func TestNullableNamedPrimitiveBodyRoundTrip(t *testing.T) {
+	batch := testingx.NewModuleBatch(t, checkoutPinnedLoomModule(t), "")
 	for _, c := range nullableNamedBodyCases {
 		for _, required := range []bool{false, true} {
-			t.Run(c.name+"/required="+strconv.FormatBool(required), func(t *testing.T) {
+			name := c.name + "/required=" + strconv.FormatBool(required)
+			t.Run(name, func(t *testing.T) {
 				root := RunHTTPDSL(t, nullableNamedBodyDSL(c.primitive, required))
-				dir := t.TempDir()
-				renderHTTPModule(t, dir, "example.com/namedbody", root)
+				specimen := batch.Case(t, name, "example.com/namedbody")
+				renderHTTPModuleFiles(t, specimen.Dir, specimen.ModulePath+"/gen", root)
 				invalid, code, detail := "0", "invalid_range", "validation error"
 				switch c.primitive {
 				case String:
@@ -79,13 +80,11 @@ func TestNullableNamedPrimitiveBodyRoundTrip(t *testing.T) {
 					"VALIDATION_CODE", strconv.Quote(code),
 					"VALIDATION_DETAIL", strconv.Quote(detail),
 				).Replace(nullableNamedBodyHarness)
-				require.NoError(t, os.WriteFile(filepath.Join(dir, "named_body_test.go"), []byte(harness), 0o600))
-				runGoCommand(t, dir, "mod", "tidy")
-				runGoCommand(t, dir, "vet", "./...")
-				runGoCommand(t, dir, "test", "-count=1", "./...")
+				specimen.WriteFile(t, "named_body_test.go", harness)
 			})
 		}
 	}
+	batch.Check(t)
 }
 
 func nullableNamedBodyDSL(typ expr.DataType, required bool) func() {
@@ -139,8 +138,15 @@ import (
 )
 
 func TestNamedBodyStates(t *testing.T) {
+	for _, valid := range []string{VALID_JSON} {
+		t.Run(valid, func(t *testing.T) {
+			checkNamedBodyStates(t, valid)
+		})
+	}
+}
+
+func checkNamedBodyStates(t *testing.T, valid string) {
 	const required = REQUIRED
-	const valid = VALID_JSON
 	seen := make(chan *sender.SendPayload, 1)
 	endpoints := &sender.Endpoints{Send: func(_ context.Context, p any) (any, error) {
 		seen <- p.(*sender.SendPayload)

@@ -81,7 +81,7 @@ func requireRecursiveDesignGenerates(t *testing.T, source []byte, specimen strin
 		return files
 	}
 	before := artifacts()
-	generate := exec.Command(filepath.Join(module, "loom"), "gen", "example.com/imported/design", "-o", ".")
+	generate := exec.Command(loomBinary(t), "gen", "example.com/imported/design", "-o", ".")
 	generate.Dir = module
 	output, err = generate.CombinedOutput()
 	require.NoError(t, err, string(output))

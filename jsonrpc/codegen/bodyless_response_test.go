@@ -46,7 +46,6 @@ func TestJSONRPCBodylessResultGenerated(t *testing.T) {
 		return
 	}
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "build", "./...")
 	runGoJSONRPCTestCommand(t, dir, "vet", "./...")
 	runGoJSONRPCTestCommand(t, dir, "test", "-race", "-count=1", "./...")
 }

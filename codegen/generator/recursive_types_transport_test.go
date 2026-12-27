@@ -80,24 +80,12 @@ func TestRecursiveTypesGeneratedCodeCompiles(t *testing.T) {
 // or the persisted source mode, builds them and returns the module directory.
 func buildGeneratedModule(t *testing.T, modulePath string, dsl func()) string {
 	t.Helper()
-	root := codegen.RunDSL(t, dsl)
-	roots := []eval.Root{root}
-	genpkg := modulePath + "/gen"
-
-	serviceFiles, err := Service(genpkg, roots)
-	require.NoError(t, err)
-	transportFiles, err := Transport(genpkg, roots)
-	require.NoError(t, err)
-
 	dir := t.TempDir()
-	for _, file := range mergeFilesByPath(append(serviceFiles, transportFiles...)) {
-		_, err := file.Render(dir)
-		require.NoError(t, err, file.Path)
-	}
+	renderDesignFiles(t, dir, modulePath, dsl)
 	source := loomModuleSource(t)
 	goMod := fmt.Sprintf("module %s\n\ngo 1.27\n\nrequire github.com/CaliLuke/loom v0.0.0\n\nreplace github.com/CaliLuke/loom => %s\n", modulePath, source)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o600))
-	_, err = testingx.RunCmd(dir, "go", "mod", "tidy")
+	_, err := testingx.RunCmd(dir, "go", "mod", "tidy")
 	require.NoError(t, err)
 	output, err := testingx.RunCmd(dir, "go", "build", "./...")
 	require.NoError(t, err, output)

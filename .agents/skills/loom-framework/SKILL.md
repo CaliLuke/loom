@@ -3400,10 +3400,11 @@ with race detection, shuffled order and atomic coverage. Do not chain the
 standalone `test-race` target after it. Protected floors still use only the
 configured consumers; remaining packages cannot inflate the ratchet.
 
-GitHub CI distributes that same suite with `test-ci-lane` over complete package
-sets and aggregates with `test-ci-merge`. `scripts/coveragecheck/lanes.go` owns
-the exhaustive partition. Aggregation requires every lane's successful result,
-matching source revision, configuration and package inventory before enforcing
+GitHub CI distributes that suite with `test-ci-lane` and aggregates it with
+`test-ci-merge`. HTTP and generator each use complementary `-run` and `-skip`
+filters on top-level test names. Other lanes run complete packages.
+`scripts/coveragecheck/lanes.go` owns the exhaustive partition. Aggregation requires every lane's successful result,
+matching lane, source revision, configuration and package inventory before enforcing
 the floors and publishing `cover.out`. Keep the workflow matrix aligned with
 `suiteLanes`. Standalone `test`, `test-race` and `coverage-ratchet` remain useful
 for local iteration. Generated-design, contract and integration tiers retain
@@ -3434,7 +3435,7 @@ current repository root before invoking `loom gen`.
 ## Race Suite Execution
 
 `make test-race` runs the full root-module suite for focused race validation.
-CI combines race, count=1, whole-package shuffle and coverage in `test-ci-lane`
+CI combines race, count=1, per-lane shuffle and coverage in `test-ci-lane`
 so generated applications are not rebuilt by a second root-suite invocation.
 The distributed-suite regression executes real miniature Go packages, including
 race-only tests, and verifies exactly-once execution and aggregation failures.

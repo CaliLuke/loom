@@ -77,7 +77,7 @@ func runSuite(configPath, testTimeout, profilePath string) (returnErr error) {
 func collectSelectedCoverage(config baselineConfig, selected []string, dir, testTimeout string) ([]byte, error) {
 	config = suiteCoverageConfig(config, selected, selected)
 	profile := filepath.Join(dir, "selected.out")
-	if err := runSuiteCoverage(config, profile, testTimeout); err != nil {
+	if err := runSuiteCoverage(config, profile, testTimeout, ""); err != nil {
 		return nil, fmt.Errorf("collect consumer-aware coverage: %w", err)
 	}
 	data, err := os.ReadFile(profile)
@@ -92,7 +92,7 @@ func appendRemainingCoverage(data []byte, remaining []string, dir, testTimeout s
 		return data, nil
 	}
 	profile := filepath.Join(dir, "remaining.out")
-	if err := runSuiteCoverage(baselineConfig{TestPackages: remaining}, profile, testTimeout); err != nil {
+	if err := runSuiteCoverage(baselineConfig{TestPackages: remaining}, profile, testTimeout, ""); err != nil {
 		return nil, fmt.Errorf("collect remaining coverage: %w", err)
 	}
 	other, err := os.ReadFile(profile)

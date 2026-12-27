@@ -85,7 +85,6 @@ func TestSelectedResponseProjectionReadiness(t *testing.T) {
 	renderJSONRPCModule(t, dir, "example.com/selectedresponse", root)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "response_test.go"), []byte(selectedResponseProjectionReadinessHarness), 0o600))
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "build", "./...")
 	runGoJSONRPCTestCommand(t, dir, "vet", "./...")
 	runGoJSONRPCTestCommand(t, dir, "test", "-race", "-count=1", "./...")
 }

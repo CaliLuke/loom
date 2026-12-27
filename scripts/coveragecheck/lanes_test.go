@@ -29,7 +29,13 @@ import (
  "testing"
 )
 func TestOnce(t *testing.T) {
- f, err := os.OpenFile("ran", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+ mark(t, "ran")
+}
+func TestAlpha(t *testing.T) {
+ mark(t, "alpha")
+}
+func mark(t *testing.T, file string) {
+ f, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
  if err != nil {
   t.Fatal(err)
  }
@@ -55,6 +61,9 @@ func TestOnce(t *testing.T) {
 	for _, lane := range suiteLanes {
 		require.NoError(t, runLane("baseline.json", "1m", "parts", "source-a", lane))
 	}
+	for _, p := range owners {
+		require.FileExists(t, p+"/alpha")
+	}
 	require.NoError(t, mergeSuite("baseline.json", "parts", "source-a", "cover.out"))
 	for _, p := range append(owners, "raceonly") {
 		require.FileExists(t, p+"/ran")
@@ -69,7 +78,7 @@ func TestOnce(t *testing.T) {
 		require.NoError(t, err)
 		require.Positive(t, measurement.CoveredStatements)
 	}
-	// Mutate completed artifacts rather than rerunning the six child suites
+	// Mutate completed artifacts rather than rerunning the child suites
 	// for each rejection case. Restore each input before the next assertion.
 	marker := filepath.Join("parts", "coverage-http", "result.json")
 	original, err := os.ReadFile(marker)
@@ -78,6 +87,9 @@ func TestOnce(t *testing.T) {
 		name string
 		edit func(*laneResult)
 	}{
+		{"sibling shard", func(r *laneResult) {
+			r.Lane = "http-rest"
+		}},
 		{"source", func(r *laneResult) {
 			r.Source = "another-source"
 		}},

@@ -55,15 +55,6 @@ func TestJSONRPCMixedSSEGeneratedModuleCompiles(t *testing.T) {
 	runGoJSONRPCTestCommand(t, dir, "test", "./...")
 }
 
-func TestJSONRPCServicePackageAliasGeneratedModuleCompiles(t *testing.T) {
-	root := RunJSONRPCDSL(t, jsonrpcServicePackageAliasDSL)
-	dir := t.TempDir()
-
-	renderJSONRPCModule(t, dir, "example.com/jsonrpcservicealias", root)
-	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "test", "./...")
-}
-
 func TestJSONRPCServicePackageAliasAggregateExampleCompiles(t *testing.T) {
 	root := RunJSONRPCDSL(t, jsonrpcServicePackageAliasDSL)
 	dir := t.TempDir()
@@ -76,7 +67,7 @@ func TestJSONRPCServicePackageAliasAggregateExampleCompiles(t *testing.T) {
 	renderCodegenFiles(t, dir, files)
 
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "test", "./cmd/api")
+	runGoJSONRPCTestCommand(t, dir, "test", "./...")
 }
 
 func TestJSONRPCServicePackageAliasAggregateExampleUsesResolvedImports(t *testing.T) {

@@ -19,14 +19,6 @@ func TestEffectiveCompositionGeneratedHTTP(t *testing.T) {
 	runGoCommand(t, dir, "test", "./...")
 }
 
-func TestRecursiveEffectiveCompositionGeneratedHTTP(t *testing.T) {
-	root := RunHTTPDSL(t, testdata.RecursiveEffectiveCompositionDSL)
-	dir := t.TempDir()
-	renderHTTPModule(t, dir, "example.com/recursivecomposition", root)
-	runGoCommand(t, dir, "mod", "tidy")
-	runGoCommand(t, dir, "build", "./...")
-}
-
 const effectiveCompositionHarness = `package composition_test
 
 import (

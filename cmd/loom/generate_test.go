@@ -344,20 +344,6 @@ func TestGenerateStdoutAndStderrContract(t *testing.T) {
 	}
 }
 
-func TestGenerateRemovesTempDirOnCompileFailureWithoutDebug(t *testing.T) {
-	fake := &fakeGenerator{compileErr: errors.New("compile failed")}
-	origNewGenerator := newGenerator
-	newGenerator = func(cmd, path, output string, debug bool) generatorRunner {
-		fake.output = output
-		return fake
-	}
-	defer func() { newGenerator = origNewGenerator }()
-
-	err := generate("gen", "archive/tar", ".", false)
-	require.EqualError(t, err, "stage Compile: compile failed")
-	require.True(t, fake.removed)
-}
-
 func TestGenerateWrapsStageFailures(t *testing.T) {
 	cases := map[string]struct {
 		fake    *fakeGenerator
@@ -388,6 +374,7 @@ func TestGenerateWrapsStageFailures(t *testing.T) {
 
 			err := generate("gen", "archive/tar", ".", false)
 			require.EqualError(t, err, tc.wantErr)
+			require.True(t, tc.fake.removed)
 		})
 	}
 }

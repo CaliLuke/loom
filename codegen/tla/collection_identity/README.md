@@ -45,7 +45,7 @@ java -cp "$TLA_JAR" tlc2.TLC -workers 1 -config checked.cfg -metadir /tmp/loom-7
 - `TestCollectionDeclarationIdentity` covers ordinary/reserved/colliding/external
   names, qualification and nested collection shapes.
 - `TestCollectionDeclarationIdentityGeneratedHTTP` compiles the exact issue
-  design; `TestUserTypePackageHTTPModuleCompiles` protects relocated names.
+  design; `TestUserTypePackageGeneratedCodeCompiles` protects relocated names.
 - `TestCollectionAllocatedIdentityOrder`, `TestCollectionNullableValueIdentity`
   and `TestCollectionExternalAliasIdentity` cover allocation order and name
   preservation at presence/alias boundaries.

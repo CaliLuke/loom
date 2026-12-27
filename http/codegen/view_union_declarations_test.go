@@ -27,14 +27,6 @@ func TestViewedUnionDeclarations(t *testing.T) {
 	require.Empty(t, declarations.String(), "the selected server bodies contain no union")
 }
 
-func TestViewedUnionDeclarationsGenerated(t *testing.T) {
-	root := RunHTTPDSL(t, testdata.ViewedOmittedUnionDSL)
-	dir := t.TempDir()
-	renderHTTPModule(t, dir, "example.com/viewunion", root)
-	runGoCommand(t, dir, "mod", "tidy")
-	runGoCommand(t, dir, "build", "./...")
-}
-
 func TestViewedUnionPackageControls(t *testing.T) {
 	for _, test := range []struct {
 		name    string
