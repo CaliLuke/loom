@@ -35,6 +35,17 @@ validate_int WARN_GO_FILE_LINES "${WARN_GO_FILE_LINES}"
 status=0
 warn_count=0
 
+paths="$(mktemp)"
+trap 'rm -f "$paths"' EXIT
+find "${ROOT_DIR}" \
+  \( -type d ! -path "${ROOT_DIR}" -exec test -e '{}/.git' \; \) -prune -o \
+  -type f \
+  -name '*.go' \
+  -not -path "${ROOT_DIR}/.git/*" \
+  -not -path '*/gen/*' \
+  -not -path "*/testdata/*" \
+  -print0 >"$paths"
+
 while IFS= read -r -d '' file; do
   lines="$(wc -l < "${file}")"
   rel="${file#${ROOT_DIR}/}"
@@ -60,14 +71,7 @@ while IFS= read -r -d '' file; do
       "${rel}" "${lines}" "${WARN_GO_FILE_LINES}" "${suffix}" >&2
     warn_count=$((warn_count + 1))
   fi
-done < <(find "${ROOT_DIR}" \
-  \( -type d ! -path "${ROOT_DIR}" -exec test -e '{}/.git' \; \) -prune -o \
-  -type f \
-  -name '*.go' \
-  -not -path "${ROOT_DIR}/.git/*" \
-  -not -path '*/gen/*' \
-  -not -path "*/testdata/*" \
-  -print0)
+done <"$paths"
 
 if (( warn_count > 0 )); then
   echo "file-size lint: ${warn_count} file(s) above warn threshold (${WARN_GO_FILE_LINES} lines); consider splitting before they hit the hard cap." >&2

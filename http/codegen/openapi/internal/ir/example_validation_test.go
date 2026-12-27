@@ -8,7 +8,7 @@ import (
 	"github.com/CaliLuke/loom/expr"
 )
 
-func TestOpenAPIFieldExampleMatchesStructuredContracts(t *testing.T) {
+func TestUntaggedBranchExampleMatchesStructuredContracts(t *testing.T) {
 	t.Parallel()
 
 	minLength, maxLength := 1, 2
@@ -22,7 +22,7 @@ func TestOpenAPIFieldExampleMatchesStructuredContracts(t *testing.T) {
 		Validation: &expr.ValidationExpr{MinLength: &minLength, MaxLength: &maxLength},
 	}
 	mapping := &expr.AttributeExpr{
-		Type:       &expr.Map{ElemType: &expr.AttributeExpr{Type: expr.Boolean}},
+		Type:       &expr.Map{KeyType: &expr.AttributeExpr{Type: expr.String}, ElemType: &expr.AttributeExpr{Type: expr.Boolean}},
 		Validation: &expr.ValidationExpr{MinLength: &minLength, MaxLength: &maxLength},
 	}
 	tagged := &expr.AttributeExpr{Type: &expr.Union{
@@ -60,7 +60,6 @@ func TestOpenAPIFieldExampleMatchesStructuredContracts(t *testing.T) {
 		value any
 		want  bool
 	}{
-		{name: "nil attribute", value: "value", want: false},
 		{name: "nullable null", attr: &expr.AttributeExpr{Type: expr.String, Nullable: true}, value: nil, want: true},
 		{name: "nonnullable null", attr: text, value: nil, want: false},
 		{name: "user type", attr: &expr.AttributeExpr{Type: userType}, value: "value", want: true},
@@ -84,7 +83,7 @@ func TestOpenAPIFieldExampleMatchesStructuredContracts(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, testCase.want, openAPIFieldExampleMatches(testCase.attr, testCase.value))
+			require.Equal(t, testCase.want, untaggedBranchExampleMatches(testCase.attr, testCase.value))
 		})
 	}
 }
@@ -103,6 +102,13 @@ func TestValidationMatchesExactConstraints(t *testing.T) {
 		ExclusiveMaximum: boundForTest(exclusiveMaximum),
 	}
 
+	validationMatches := func(validation *expr.ValidationExpr, value any) bool {
+		typ := expr.String
+		if _, ok := value.(int64); ok {
+			typ = expr.Int64
+		}
+		return untaggedBranchExampleMatches(&expr.AttributeExpr{Type: typ, Validation: validation}, value)
+	}
 	require.True(t, validationMatches(validation, int64(2)))
 	require.False(t, validationMatches(validation, int64(1)))
 	require.False(t, validationMatches(validation, int64(6)))

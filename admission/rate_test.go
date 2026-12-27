@@ -8,6 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/CaliLuke/loom/admission"
@@ -119,16 +120,20 @@ func TestRateConcurrentPolicyUpdatesDoNotRefill(t *testing.T) {
 				if i%2 == 0 {
 					policy = second
 				}
-				require.NoError(t, r.SetPolicy(policy))
+				if !assert.NoError(t, r.SetPolicy(policy)) {
+					return
+				}
 				decision, err := r.Allow(context.Background())
-				require.NoError(t, err)
-				require.Positive(t, decision.Version)
+				if !assert.NoError(t, err) {
+					return
+				}
+				assert.Positive(t, decision.Version)
 				if decision.Allowed {
 					admitted.Add(1)
 				}
 				observed, version := r.Policy()
-				require.Contains(t, []admission.RatePolicy{first, second}, observed)
-				require.Positive(t, version)
+				assert.Contains(t, []admission.RatePolicy{first, second}, observed)
+				assert.Positive(t, version)
 			}()
 		}
 		close(start)

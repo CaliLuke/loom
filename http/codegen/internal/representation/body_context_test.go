@@ -40,7 +40,7 @@ func TestBodyProjectionContextCapturesBoundLayout(t *testing.T) {
 	require.True(t, target.ProjectionContext.UseDefault)
 	require.False(t, target.ProjectionContext.JSONPresence)
 	require.False(t, target.ProjectionContext.CollectionElementPresence)
-	require.Equal(t, expr.ValueFieldOmitZero, underlyingPlan(target.Plan.Root()).Members()[0].Presence)
+	require.Equal(t, expr.ValueFieldOmitZero, planStructural(target.Plan.Root()).Members()[0].Presence)
 	wire, err := CaptureWireContext(request.Body, target, target.Plan.Root())
 	require.NoError(t, err)
 	identity := wire.ProjectionIdentity(request.Body.HTTPBodyProjection())

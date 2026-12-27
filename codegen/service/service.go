@@ -468,7 +468,7 @@ func typeInitSection(name string, data *InitData) codegen.Section {
 		}
 		fn.
 			BlockFunc(func(group *jen.Group) {
-				appendServiceRawBlock(group, data.Code)
+				appendRawBlock(group, data.Code)
 			})
 		stmt.Line()
 	})
@@ -520,16 +520,6 @@ func errorInitSection(data *ErrorInitData) codegen.Section {
 		})
 		stmt.Line()
 	})
-}
-
-func appendServiceRawBlock(group *jen.Group, code string) {
-	if strings.TrimSpace(code) == "" {
-		return
-	}
-	if strings.HasPrefix(code, "\n") {
-		group.Line()
-	}
-	group.Add(codegen.Expr(strings.TrimSpace(code)))
 }
 
 func errorName(et *UserTypeData) string {

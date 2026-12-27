@@ -1,9 +1,6 @@
 package openapiv3
 
 import (
-	"fmt"
-	"maps"
-
 	"github.com/CaliLuke/loom/expr"
 	"github.com/CaliLuke/loom/http/codegen/openapi"
 	openapiir "github.com/CaliLuke/loom/http/codegen/openapi/internal/ir"
@@ -26,9 +23,8 @@ type (
 	// schemafier adapts the OpenAPI IR analyzer/renderer to the legacy v3 schema
 	// helper API used throughout this package.
 	schemafier struct {
-		analyzer           *openapiir.Analyzer
-		schemas            map[string]*openapi.Schema
-		schemaFingerprints map[string]string
+		analyzer *openapiir.Analyzer
+		schemas  map[string]*openapi.Schema
 	}
 )
 
@@ -38,10 +34,9 @@ func newSchemafier(rand *expr.ExampleGenerator) *schemafier {
 		analyzer: openapiir.NewAnalyzer(
 			rand,
 			false,
-			openapiir.WithExampleSuppression(shouldSuppressOpenAPIExamples),
+			openapiir.WithExampleSuppression(openapiir.ShouldSuppressExamples),
 		),
-		schemas:            make(map[string]*openapi.Schema),
-		schemaFingerprints: make(map[string]string),
+		schemas: make(map[string]*openapi.Schema),
 	}
 }
 
@@ -56,7 +51,7 @@ func buildBodyTypes(api *expr.APIExpr, types []expr.UserType, resultTypes []*exp
 		api,
 		types,
 		resultTypes,
-		openapiir.WithExampleSuppression(shouldSuppressOpenAPIExamples),
+		openapiir.WithExampleSuppression(openapiir.ShouldSuppressExamples),
 	)
 	renderedServices, renderedComponents := openapiir.RenderBodyTypes(bodyTypes)
 	services := make(map[string]map[string]*EndpointBodies, len(renderedServices))
@@ -82,35 +77,10 @@ func (sf *schemafier) schemafy(attr *expr.AttributeExpr, noref ...bool) *openapi
 	return rendered
 }
 
-func (sf *schemafier) uniquify(name, fingerprint string) string {
-	if _, ok := sf.schemas[name]; !ok {
-		return name
-	}
-	candidate := name + "_" + fingerprint[:16]
-	if _, ok := sf.schemas[candidate]; !ok {
-		return candidate
-	}
-	for i := 2; ; i++ {
-		fallback := fmt.Sprintf("%s_%s_%d", name, fingerprint[:16], i)
-		if _, ok := sf.schemas[fallback]; !ok {
-			return fallback
-		}
-	}
-}
-
-func (sf *schemafier) claimExplicitName(name, fingerprint string) string {
-	if existingFingerprint, ok := sf.schemaFingerprints[name]; ok && existingFingerprint != fingerprint {
-		panic(fmt.Sprintf("openapi: explicit component name %q is claimed by multiple different schemas; use distinct Meta(\"openapi:typename\", ...) values", name))
-	}
-	sf.schemaFingerprints[name] = fingerprint
-	return name
-}
-
 func (sf *schemafier) fingerprintAttribute(att *expr.AttributeExpr) string {
 	return sf.analyzer.FingerprintAttribute(att)
 }
 
 func (sf *schemafier) sync() {
 	sf.schemas = openapiir.RenderSchemaMap(sf.analyzer.Components())
-	sf.schemaFingerprints = maps.Clone(sf.analyzer.SchemaFingerprints())
 }

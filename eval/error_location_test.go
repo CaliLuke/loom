@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"testing"
 
 	"github.com/CaliLuke/loom/eval"
@@ -31,7 +32,7 @@ func TestValidationErrorsIncludeLocation(t *testing.T) {
 	expr := &testExpr{name: "expr", dsl: dsl}
 	verr.AddError(expr, errors.New("bad"))
 
-	expected := "[" + expectedFile + ":" + itoa(expectedLine) + "] expr: bad"
+	expected := "[" + expectedFile + ":" + strconv.Itoa(expectedLine) + "] expr: bad"
 	if got := verr.Error(); got != expected {
 		t.Fatalf("unexpected error message:\n got: %q\nwant: %q", got, expected)
 	}
@@ -78,19 +79,4 @@ func relativeToWorkdir(t *testing.T, file string) string {
 		t.Fatalf("filepath.Rel failed: %v", err)
 	}
 	return rel
-}
-
-func itoa(v int) string {
-	// Avoid pulling fmt/strconv into this focused test.
-	if v == 0 {
-		return "0"
-	}
-	var buf [32]byte
-	i := len(buf)
-	for v > 0 {
-		i--
-		buf[i] = byte('0' + v%10)
-		v /= 10
-	}
-	return string(buf[i:])
 }

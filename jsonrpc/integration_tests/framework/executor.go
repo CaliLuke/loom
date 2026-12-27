@@ -2,7 +2,10 @@ package framework
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -16,24 +19,9 @@ import (
 // executor handles test scenario execution
 type executor struct {
 	serverURL string
-	config    executorConfig
-}
-
-// newExecutor creates a new test executor
-func newExecutor(serverURL string, opts ...executorOption) *executor {
-	config := executorConfig{
-		WebSocketTimeout: 30 * time.Second,
-		Debug:            false,
-	}
-
-	for _, opt := range opts {
-		opt(&config)
-	}
-
-	return &executor{
-		serverURL: serverURL,
-		config:    config,
-	}
+	timeout   time.Duration
+	debug     bool
+	cli       *harness.CLIClient
 }
 
 // Execute runs a test scenario
@@ -41,168 +29,113 @@ func (e *executor) Execute(t *testing.T, scenario Scenario) {
 	t.Helper()
 	e.debugf(t, "execute scenario=%q transport=%s method=%s", scenario.Name, scenario.Transport, scenario.Request.GetMethod(scenario.Method))
 
-	// Handle different scenario types
+	ctx, cancel := context.WithTimeout(t.Context(), e.timeout)
+	defer cancel()
 	switch {
 	case len(scenario.Sequence) > 0:
-		e.executeStreaming(t, scenario)
+		e.executeStreaming(ctx, t, scenario)
 	case len(scenario.Batch) > 0:
-		e.executeBatch(t, scenario)
+		e.executeBatch(ctx, t, scenario)
 	case scenario.RawRequest != "":
-		e.executeRaw(t, scenario)
-	default:
-		e.executeSimple(t, scenario)
-	}
-}
-
-// executeSimple handles basic request/response scenarios
-func (e *executor) executeSimple(t *testing.T, scenario Scenario) {
-	t.Helper()
-
-	ctx := context.Background()
-
-	// Create client based on transport
-	switch scenario.Transport {
-	case TransportHTTP:
+		e.executeRaw(ctx, t, scenario)
+	case scenario.Transport == TransportCLI:
+		e.executeCLI(ctx, t, scenario)
+	case scenario.Transport == TransportHTTP:
 		e.executeHTTP(ctx, t, scenario)
-	case TransportWebSocket:
+	case scenario.Transport == TransportWebSocket:
 		e.executeWebSocket(ctx, t, scenario)
-	case TransportSSE:
+	case scenario.Transport == TransportSSE:
 		e.executeSSE(ctx, t, scenario)
 	default:
 		require.Failf(t, "Unknown transport", "Unknown transport: %s", scenario.Transport)
 	}
 }
 
-// executeHTTP handles HTTP transport scenarios
+func (r Request) rpcRequest(fallback string) harness.JSONRPCRequest {
+	req := harness.JSONRPCRequest{Method: r.GetMethod(fallback), Params: r.Params, ID: r.ID}
+	// nil uses the harness default version. An empty value omits the field.
+	if r.JSONRPC == "-" {
+		req.JSONRPC = new(string)
+	} else if r.JSONRPC != "" {
+		req.JSONRPC = &r.JSONRPC
+	}
+	return req
+}
+
+// The generated CLI chooses its own request ID and only exposes the result.
+func (e *executor) executeCLI(ctx context.Context, t *testing.T, scenario Scenario) {
+	t.Helper()
+	require.NotNil(t, e.cli, "Generated CLI unavailable")
+	require.Nil(t, scenario.Request.ID, "Use HTTP to send a specific ID")
+	require.Empty(t, scenario.Request.JSONRPC, "Use HTTP to send a specific version")
+	require.Nil(t, scenario.Expect.ID, "Use HTTP to check a response ID")
+	require.Nil(t, scenario.Expect.Error, "Use HTTP to check error envelopes")
+	require.False(t, scenario.Expect.NoResponse, "Use HTTP for notifications")
+	method := scenario.Request.GetMethod(scenario.Method)
+	service, name, ok := strings.Cut(method, ".")
+	if !ok {
+		service, name = "test", method
+	}
+	result, err := e.cli.CallMethod(ctx, service, name, scenario.Request.Params)
+	require.NoError(t, err, "CLI call failed")
+	var value any
+	require.NoError(t, json.Unmarshal(result, &value), "Invalid CLI result")
+	e.compareValues(t, value, scenario.Expect.Result, "CLI result")
+}
+
 func (e *executor) executeHTTP(ctx context.Context, t *testing.T, scenario Scenario) {
 	t.Helper()
-
-	// Create client
+	req := scenario.Request.rpcRequest(scenario.Method)
 	client, err := harness.NewClient(e.serverURL, nil)
 	require.NoError(t, err, "Failed to create client")
-
-	// Build request
-	method := scenario.Request.GetMethod(scenario.Method)
-	e.debugf(t, "http request method=%s", method)
-
-	// Try CLI client first for non-streaming scenarios
-	// Skip CLI if custom JSONRPC field is specified
-	if cliClient := e.config.CLI; cliClient != nil && scenario.Request.JSONRPC == "" {
-		if cliClient.CanHandle(method, scenario.Request.Params) {
-			// For CLI, we need to separate service and method
-			// Default to "test" service if no dot in method name
-			service := "test"
-			methodName := method
-			if parts := strings.Split(method, "."); len(parts) == 2 {
-				service = parts[0]
-				methodName = parts[1]
-			}
-
-			result, err := cliClient.CallMethod(ctx, service, methodName, scenario.Request.Params)
-			if err != nil {
-				if scenario.Expect.Error != nil {
-					// Some invalid-method cases fail in CLI argument parsing before a
-					// transport-level JSON-RPC request is sent. Fall back to HTTP
-					// unless the CLI error already contains a JSON-RPC error object.
-					if _, ok := extractExpectedErrorObject(err); ok {
-						e.validateError(t, err, scenario.Expect.Error)
-						return
-					}
-				} else {
-					require.NoError(t, err, "CLI call failed")
-				}
-			} else {
-				// With verbose flag, CLI now returns the raw transport-level response
-				if result != nil {
-					// Wrap in JSON-RPC envelope
-					response := map[string]any{
-						"jsonrpc": "2.0",
-						"id":      scenario.Request.ID,
-						"result":  result,
-					}
-					e.validateJSONRPCResponse(t, response, scenario.Expect)
-				} else if !scenario.Expect.NoResponse {
-					assert.Fail(t, "Expected response but got none")
-				}
-				return
-			}
-		}
+	var result jsontext.Value
+	if scenario.Expect.Error == nil {
+		result, err = client.CallHTTP(ctx, req)
+	} else {
+		// HTTP 400 can carry a JSON-RPC error. Validate its envelope below.
+		body, marshalErr := req.HTTPBody()
+		require.NoError(t, marshalErr, "Failed to marshal HTTP request")
+		result, err = client.CallHTTPRaw(ctx, body)
 	}
+	require.NoError(t, err, "HTTP call failed")
 
-	// Fall back to direct client
-
-	req := harness.JSONRPCRequest{
-		Method: method,
-		Params: scenario.Request.Params,
-		ID:     scenario.Request.ID,
-	}
-	// Handle JSONRPC field:
-	// - Not specified (empty string) → Use default "2.0"
-	// - "-" → Omit the field entirely
-	// - Any other value → Use that value
-	if scenario.Request.JSONRPC == "-" {
-		// Special value to omit the field
-		emptyStr := ""
-		req.JSONRPC = &emptyStr
-	} else if scenario.Request.JSONRPC != "" {
-		// Custom value specified
-		req.JSONRPC = &scenario.Request.JSONRPC
-	}
-	// If JSONRPC is empty string (not specified), req.JSONRPC remains nil and defaults to "2.0"
-	result, err := client.CallHTTP(ctx, req)
-	if err != nil {
-		if scenario.Expect.Error != nil {
-			e.validateError(t, err, scenario.Expect.Error)
-			return
-		}
-		require.NoError(t, err, "HTTP call failed")
-	}
-
-	// Handle notification case
 	if scenario.Expect.NoResponse {
 		assert.Nil(t, result, "Expected no response for notification")
 		return
 	}
 
-	// Parse response
-	if result != nil {
-		e.debugf(t, "http response bytes=%d", len(result))
-		var resp any
-		err := json.Unmarshal(result, &resp)
-		require.NoError(t, err, "Failed to parse response")
-		e.validateJSONRPCResponse(t, resp, scenario.Expect)
-	} else if !scenario.Expect.NoResponse {
-		assert.Fail(t, "Expected response but got none")
-	}
+	require.NotNil(t, result, "Expected response but got none")
+	e.debugf(t, "http response bytes=%d", len(result))
+	var resp any
+	require.NoError(t, json.Unmarshal(result, &resp), "Failed to parse response")
+	e.validateJSONRPCResponse(t, resp, scenario.Expect)
 }
 
-// executeWebSocket handles WebSocket transport scenarios
+func (e *executor) webSocketClient(t *testing.T) *harness.Client {
+	t.Helper()
+	client, err := harness.NewClient(e.serverURL, nil)
+	require.NoError(t, err, "Failed to create client")
+	t.Cleanup(func() { assert.NoError(t, client.CloseWebSocket()) })
+	return client
+}
+
 func (e *executor) executeWebSocket(ctx context.Context, t *testing.T, scenario Scenario) {
 	t.Helper()
-
-	// WebSocket scenarios always use sequence
-	if len(scenario.Sequence) > 0 {
-		e.executeWebSocketSequence(ctx, t, scenario)
+	client := e.webSocketClient(t)
+	require.NoError(t, client.ConnectWebSocket(ctx))
+	require.NoError(t, client.SendWebSocket(ctx, scenario.Request.rpcRequest(scenario.Method)))
+	msg, err := client.ReceiveWebSocket(ctx)
+	if scenario.Expect.NoResponse {
+		// Observe the connection until the scenario deadline. Any frame is a failure.
+		require.Error(t, err, "Unexpected WebSocket reply to notification: %s", msg)
+		var netErr net.Error
+		require.True(t, errors.As(err, &netErr) && netErr.Timeout(), "WebSocket notification read failed: %v", err)
 		return
 	}
-
-	// If no sequence, create a simple send/receive sequence from request/expect
-	if scenario.Request.Params != nil {
-		// Pass method, params, and id as separate fields
-		data := map[string]any{
-			"method": scenario.Method,
-			"params": scenario.Request.Params,
-		}
-		if scenario.Request.ID != nil {
-			data["id"] = scenario.Request.ID
-		}
-
-		scenario.Sequence = []Action{
-			{Type: "send", Data: data},
-			{Type: "receive", Expect: scenario.Expect},
-		}
-		e.executeWebSocketSequence(ctx, t, scenario)
-	}
+	require.NoError(t, err, "Failed to receive WebSocket response")
+	var response map[string]any
+	require.NoError(t, json.Unmarshal(msg, &response), "Failed to unmarshal WebSocket response")
+	e.validateJSONRPCResponse(t, response, scenario.Expect)
 }
 
 // executeSSE handles Server-Sent Events scenarios
@@ -212,19 +145,8 @@ func (e *executor) executeSSE(ctx context.Context, t *testing.T, scenario Scenar
 	client, err := harness.NewClient(e.serverURL, nil)
 	require.NoError(t, err, "Failed to create client")
 
-	method := scenario.Request.GetMethod(scenario.Method)
-	e.debugf(t, "sse request method=%s", method)
-	req := harness.JSONRPCRequest{
-		Method: method,
-		Params: scenario.Request.Params,
-		ID:     scenario.Request.ID,
-	}
-	if scenario.Request.JSONRPC == "-" {
-		emptyStr := ""
-		req.JSONRPC = &emptyStr
-	} else if scenario.Request.JSONRPC != "" {
-		req.JSONRPC = &scenario.Request.JSONRPC
-	}
+	req := scenario.Request.rpcRequest(scenario.Method)
+	e.debugf(t, "sse request method=%s", req.Method)
 
 	events, err := client.CallSSE(ctx, req)
 	require.NoError(t, err, "SSE request failed")
@@ -245,12 +167,9 @@ func (e *executor) executeSSE(ctx context.Context, t *testing.T, scenario Scenar
 }
 
 // executeStreaming handles streaming scenarios with sequences
-func (e *executor) executeStreaming(t *testing.T, scenario Scenario) {
+func (e *executor) executeStreaming(ctx context.Context, t *testing.T, scenario Scenario) {
 	t.Helper()
 
-	ctx := context.Background()
-
-	// Only WebSocket and SSE support streaming
 	switch scenario.Transport {
 	case TransportWebSocket:
 		e.executeWebSocketSequence(ctx, t, scenario)
@@ -265,10 +184,7 @@ func (e *executor) executeStreaming(t *testing.T, scenario Scenario) {
 func (e *executor) executeWebSocketSequence(ctx context.Context, t *testing.T, scenario Scenario) {
 	t.Helper()
 
-	client, err := harness.NewClient(e.serverURL, nil)
-	require.NoError(t, err, "Failed to create client")
-
-	// Execute sequence steps
+	client := e.webSocketClient(t)
 	for i, step := range scenario.Sequence {
 		e.debugf(t, "websocket step=%d type=%s", i, step.Type)
 		switch step.Type {
@@ -277,7 +193,6 @@ func (e *executor) executeWebSocketSequence(ctx context.Context, t *testing.T, s
 			require.NoErrorf(t, err, "Step %d: failed to connect WebSocket", i)
 
 		case "send":
-			// Auto-connect if not connected
 			if !client.IsConnected() {
 				err := client.ConnectWebSocket(ctx)
 				require.NoErrorf(t, err, "Step %d: failed to auto-connect WebSocket", i)
@@ -285,12 +200,13 @@ func (e *executor) executeWebSocketSequence(ctx context.Context, t *testing.T, s
 
 			require.NotNilf(t, step.Data, "Step %d: send step requires data", i)
 
-			// Extract method, params, and id from the data
 			reqData, ok := step.Data.(map[string]any)
 			require.Truef(t, ok, "Step %d: invalid request data format", i)
 
+			method, ok := reqData["method"].(string)
+			require.Truef(t, ok, "Step %d: send requires a string method", i)
 			req := harness.JSONRPCRequest{
-				Method: reqData["method"].(string),
+				Method: method,
 				Params: reqData["params"],
 				ID:     reqData["id"],
 			}
@@ -325,7 +241,6 @@ func (e *executor) executeWebSocketSequence(ctx context.Context, t *testing.T, s
 			err = json.Unmarshal(msg, &response)
 			require.NoErrorf(t, err, "Step %d: failed to unmarshal response", i)
 
-			// Compare the response with expected
 			if expected, ok := step.Expect.(map[string]any); ok {
 				e.compareJSONRPCMessages(t, response, expected)
 			} else {
@@ -340,9 +255,12 @@ func (e *executor) executeWebSocketSequence(ctx context.Context, t *testing.T, s
 			require.Failf(t, "Unknown step type", "Step %d: unknown step type: %s", i, step.Type)
 		}
 
-		// Apply delay if specified
 		if step.Delay > 0 {
-			time.Sleep(step.Delay)
+			select {
+			case <-time.After(step.Delay):
+			case <-ctx.Done():
+				t.Fatalf("Step %d: %v", i, ctx.Err())
+			}
 		}
 	}
 }
@@ -357,38 +275,16 @@ func (e *executor) executeSSESequence(ctx context.Context, t *testing.T, scenari
 	client, err := harness.NewClient(e.serverURL, nil)
 	require.NoError(t, err, "Failed to create client")
 
-	// Send request and get SSE events
-	method := scenario.Request.GetMethod(scenario.Method)
-	e.debugf(t, "sse sequence request method=%s steps=%d", method, len(scenario.Sequence))
-	req := harness.JSONRPCRequest{
-		Method: method,
-		Params: scenario.Request.Params,
-		ID:     scenario.Request.ID,
-	}
-	// Handle JSONRPC field:
-	// - Not specified (empty string) → Use default "2.0"
-	// - "-" → Omit the field entirely
-	// - Any other value → Use that value
-	if scenario.Request.JSONRPC == "-" {
-		// Special value to omit the field
-		emptyStr := ""
-		req.JSONRPC = &emptyStr
-	} else if scenario.Request.JSONRPC != "" {
-		// Custom value specified
-		req.JSONRPC = &scenario.Request.JSONRPC
-	}
-	// If JSONRPC is empty string (not specified), req.JSONRPC remains nil and defaults to "2.0"
+	req := scenario.Request.rpcRequest(scenario.Method)
+	e.debugf(t, "sse sequence request method=%s steps=%d", req.Method, len(scenario.Sequence))
 	events, err := client.CallSSE(ctx, req)
 	require.NoError(t, err, "SSE request failed")
 	e.debugf(t, "sse sequence event count=%d", len(events))
 
-	// Validate sequence
 	require.Len(t, events, len(scenario.Sequence), "Event count mismatch")
 
 	for i, step := range scenario.Sequence {
 		require.Equalf(t, "receive", step.Type, "SSE only supports 'receive' steps, got %s", step.Type)
-
-		require.Lessf(t, i, len(events), "Expected event at step %d, but no more events", i)
 
 		// For SSE streaming, step.Expect contains the full expected JSON-RPC message.
 		expectedMsg, ok := step.Expect.(map[string]any)

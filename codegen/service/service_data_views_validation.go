@@ -17,7 +17,7 @@ func buildViewedResultValidation(projected *expr.AttributeExpr, views []*ViewDat
 		IsViewed:  true,
 		Root:      newViewValidationCarrier(projected, projectedTypeContext("", true, scope), expr.DefaultView),
 	}
-	validate := executeValidateTypeTemplate(validateTData)
+	validate := renderValidateTypeCode(validateTData)
 	name := "Validate" + resvar
 	return &ValidateData{
 		Name:        name,
@@ -25,10 +25,6 @@ func buildViewedResultValidation(projected *expr.AttributeExpr, views []*ViewDat
 		Ref:         ref,
 		Validate:    validate,
 	}
-}
-
-func executeValidateTypeTemplate(data viewedResultValidateTemplateData) string {
-	return renderValidateTypeCode(data)
 }
 
 func renderValidateTypeCode(data viewedResultValidateTemplateData) string {

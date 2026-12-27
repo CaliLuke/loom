@@ -5,8 +5,6 @@ import (
 	"regexp"
 	"strconv"
 	"time"
-
-	"github.com/CaliLuke/loom/jsonrpc/integration_tests/harness"
 )
 
 // RunnerOption configures the test runner
@@ -40,7 +38,7 @@ func WithKeepGenerated(keep bool) RunnerOption {
 	}
 }
 
-// WithSkipCodeGen skips code generation (assumes it's already done)
+// WithSkipCodeGen requires an external server when enabled.
 func WithSkipCodeGen(skip bool) RunnerOption {
 	return func(c *RunnerConfig) {
 		c.SkipCodeGen = skip
@@ -63,8 +61,14 @@ func WithDebug(debug bool) RunnerOption {
 
 // LoadRunnerConfigFromEnv loads configuration from environment variables
 func LoadRunnerConfigFromEnv() RunnerConfig {
-	config := RunnerConfig{
-		DefaultTimeout: 30 * time.Second,
+	return loadRunnerConfig(Settings{})
+}
+
+// Defaults are overridden in order by YAML, environment and RunnerOptions.
+func loadRunnerConfig(settings Settings) RunnerConfig {
+	config := RunnerConfig{DefaultTimeout: settings.Timeout, ServerURL: settings.BaseURL}
+	if config.DefaultTimeout <= 0 {
+		config.DefaultTimeout = 30 * time.Second
 	}
 
 	// JSONRPC_TEST_PARALLEL controls parallel execution
@@ -83,7 +87,7 @@ func LoadRunnerConfigFromEnv() RunnerConfig {
 
 	// JSONRPC_TEST_TIMEOUT for operation timeout
 	if val := os.Getenv("JSONRPC_TEST_TIMEOUT"); val != "" {
-		if d, err := time.ParseDuration(val); err == nil {
+		if d, err := time.ParseDuration(val); err == nil && d > 0 {
 			config.DefaultTimeout = d
 		}
 	}
@@ -114,37 +118,7 @@ func ApplyOptions(config *RunnerConfig, opts ...RunnerOption) {
 	}
 }
 
-// Unexported executor options
-
-type executorOption func(*executorConfig)
-
-type executorConfig struct {
-	WebSocketTimeout time.Duration
-	Debug            bool
-	// CLI is the generated CLI that plain HTTP scenarios try first; nil
-	// sends every scenario through the direct client.
-	CLI *harness.CLIClient
-}
-
-func withWebSocketTimeout(d time.Duration) executorOption {
-	return func(c *executorConfig) {
-		c.WebSocketTimeout = d
-	}
-}
-
-func withExecutorDebug(debug bool) executorOption {
-	return func(c *executorConfig) {
-		c.Debug = debug
-	}
-}
-
-func withCLIClient(cli *harness.CLIClient) executorOption {
-	return func(c *executorConfig) {
-		c.CLI = cli
-	}
-}
-
-// Update RunnerConfig to include new fields
+// RunnerConfigExt is retained for compatibility.
 type RunnerConfigExt struct {
 	RunnerConfig
 	DefaultTimeout time.Duration

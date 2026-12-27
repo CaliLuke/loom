@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -60,7 +61,7 @@ func TestCloseJoinsSubscriberAdmission(t *testing.T) {
 					sm.Unsubscribe(ch)
 					select {
 					case _, open := <-ch:
-						require.False(t, open)
+						assert.False(t, open)
 					case <-time.After(time.Second):
 						t.Error("admitted subscriber not closed")
 					}

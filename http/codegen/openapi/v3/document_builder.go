@@ -19,7 +19,7 @@ func openAPIExampleGenerator(api *expr.APIExpr) *expr.ExampleGenerator {
 func buildDocument(root *expr.RootExpr, options ...Option) (*OpenAPI, error) {
 	analysisOptions := append(analyzerOptions(options),
 		openapiir.WithExampleGenerator(openAPIExampleGenerator(root.API)),
-		openapiir.WithExampleSuppression(shouldSuppressOpenAPIExamples),
+		openapiir.WithExampleSuppression(openapiir.ShouldSuppressExamples),
 	)
 	doc, err := openapiir.BuildDocument(
 		root.API,
@@ -39,7 +39,7 @@ func buildDocument(root *expr.RootExpr, options ...Option) (*OpenAPI, error) {
 	}
 	reusable := reusableComponentsFromIR(doc.Components)
 	schemas := openapiir.RenderSchemaMap(doc.Components.Schemas)
-	cleanupComponentSchemas(paths, schemas, reusable)
+	collapseSchemaAliases(paths, schemas, reusable)
 
 	return &OpenAPI{
 		OpenAPI:           OpenAPIVersion,

@@ -300,10 +300,6 @@ func firstNonNil(values ...any) any {
 	return nil
 }
 
-func externalDocsFromIR(docs *openapiir.ExternalDocs) *openapi.ExternalDocs {
-	return openapiir.RenderExternalDocs(docs)
-}
-
 func cloneStringAnyMap(values map[string]any) map[string]any {
 	if len(values) == 0 {
 		return nil

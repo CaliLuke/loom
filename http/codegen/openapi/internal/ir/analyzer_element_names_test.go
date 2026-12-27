@@ -41,7 +41,7 @@ func TestAnalyzerUsesElementNamesForSuffixedFields(t *testing.T) {
 			}},
 		},
 	}
-	analyzer := NewAnalyzer(expr.NewRandom("element-names"), false, WithExampleValue(openAPIExampleValueForTest))
+	analyzer := NewAnalyzer(expr.NewRandom("element-names"), false, WithExampleValue(OpenAPIExampleValue))
 	schema := analyzer.AnalyzeSchema(attribute)
 
 	assert.ElementsMatch(t, []string{"m", "r", "jt", "o"}, keys(schema.Properties))

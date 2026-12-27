@@ -106,7 +106,7 @@ func addWebsocketSendSection(stmt *jen.Statement, ws *WebSocketData) {
 				b.WriteString("\t\t}\n")
 				b.WriteString("\t}\n")
 				b.WriteString("\treturn err\n")
-				addRawWebSocketGroup(group, b.String())
+				appendHTTPRawBlock(group, b.String())
 				return
 			}
 			writeServerWebSocketSend(&b, ws)
@@ -117,7 +117,7 @@ func addWebsocketSendSection(stmt *jen.Statement, ws *WebSocketData) {
 			b.WriteString("\t\t}\n")
 			b.WriteString("\t}\n")
 			b.WriteString("\treturn err\n")
-			addRawWebSocketGroup(group, b.String())
+			appendHTTPRawBlock(group, b.String())
 		})
 	stmt.Line()
 	codegen.Doc(stmt, ws.SendDesc)

@@ -143,22 +143,11 @@ func applyOneOfMetadata(attr *expr.AttributeExpr) {
 }
 
 func currentOneOfAttribute(name string) *expr.AttributeExpr {
-	parent := currentOneOfParent()
+	parent := currentAttribute()
 	if parent == nil {
 		return nil
 	}
 	return parent.Find(name)
-}
-
-func currentOneOfParent() *expr.AttributeExpr {
-	switch def := eval.Current().(type) {
-	case *expr.AttributeExpr:
-		return def
-	case expr.CompositeExpr:
-		return def.Attribute()
-	default:
-		return nil
-	}
 }
 
 func applyOneOfTypeNameMeta(attr *expr.AttributeExpr, union *expr.Union) bool {

@@ -96,7 +96,7 @@ func componentizeParameters(paths map[string]*PathItem) map[string]*ParameterRef
 
 	counts := make(map[string]int)
 	for _, ref := range inlineRefs {
-		hash, err := parameterHash(ref.Value)
+		hash, err := hashReusableValue(ref.Value)
 		if err != nil || hash == "" {
 			continue
 		}
@@ -110,7 +110,7 @@ func componentizeParameters(paths map[string]*PathItem) map[string]*ParameterRef
 		if ref == nil || ref.Value == nil || ref.Ref != "" {
 			continue
 		}
-		hash, err := parameterHash(ref.Value)
+		hash, err := hashReusableValue(ref.Value)
 		if err != nil || (!shouldForceComponentizeParameter(ref.Value) && counts[hash] < 2) {
 			continue
 		}

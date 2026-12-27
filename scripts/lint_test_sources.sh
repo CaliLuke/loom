@@ -24,6 +24,8 @@ if [ ! -x "$GOLANGCI_LINT" ]; then
 fi
 
 cd "$ROOT"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 
 # module_dirs prints every module directory except the integration fixtures.
 module_dirs() {
@@ -41,11 +43,12 @@ testdata_dirs() {
   local prune=(-path ./.git -o -type d -name gen
     -o '(' -type d ! -path . -exec test -e '{}/.git' ';' ')')
   local nested
+  (cd "$module" && find . \
+    \( -path ./.git -o \( -type d ! -path . -exec test -e '{}/.git' \; \) \) -prune -o \
+    -type f -name go.mod ! -path ./go.mod -print | sed 's|/go\.mod$||') >"$work/nested"
   while IFS= read -r nested; do
     prune+=(-o -path "$nested")
-  done < <(cd "$module" && find . \
-    \( -path ./.git -o \( -type d ! -path . -exec test -e '{}/.git' \; \) \) -prune -o \
-    -type f -name go.mod ! -path ./go.mod -print | sed 's|/go\.mod$||')
+  done <"$work/nested"
   (cd "$module" && find . \( "${prune[@]}" \) -prune -o -type f -name '*.go' -path '*/testdata/*' -print) |
     sed 's|/[^/]*$||' |
     LC_ALL=C sort -u
@@ -55,17 +58,19 @@ status=0
 linted_testdata=0
 linted_modules=0
 
+module_dirs >"$work/modules"
 while IFS= read -r module; do
   targets=()
   if [ "$module" != "." ]; then
     targets+=("./...")
     linted_modules=$((linted_modules + 1))
   fi
+  testdata_dirs "$module" >"$work/testdata"
   while IFS= read -r dir; do
     [ -n "$dir" ] || continue
     targets+=("$dir")
     linted_testdata=$((linted_testdata + 1))
-  done < <(testdata_dirs "$module")
+  done <"$work/testdata"
   if [ "${#targets[@]}" -eq 0 ]; then
     continue
   fi
@@ -74,7 +79,7 @@ while IFS= read -r module; do
   if ! (cd "$module" && "$GOLANGCI_LINT" run --config "$CONFIG" "${targets[@]}"); then
     status=1
   fi
-done < <(module_dirs)
+done <"$work/modules"
 
 # Guard against discovery silently matching nothing.
 if [ "$linted_modules" -eq 0 ] || [ "$linted_testdata" -eq 0 ]; then

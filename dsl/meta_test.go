@@ -43,7 +43,7 @@ func TestMetaData(t *testing.T) {
 				t.Errorf("%s: expected the number of meta values to match %d got %d ", k, len(tc.Values), len(meta[tc.Name]))
 			}
 			for _, caseVal := range tc.Values {
-				if !hasValue(meta[tc.Name], caseVal) {
+				if !slices.Contains(meta[tc.Name], caseVal) {
 					t.Errorf("%s: meta data %v did not conatin expected value %v", k, meta[tc.Name], caseVal)
 				}
 			}
@@ -51,9 +51,6 @@ func TestMetaData(t *testing.T) {
 	}
 }
 
-func hasValue(vals []string, val string) bool {
-	return slices.Contains(vals, val)
-}
 func apiExprMeta(e eval.Expression) expr.MetaExpr    { return e.(*expr.APIExpr).Meta }
 func userTypeMeta(e eval.Expression) expr.MetaExpr   { return e.(*expr.UserTypeExpr).Meta }
 func attributeMeta(e eval.Expression) expr.MetaExpr  { return e.(*expr.AttributeExpr).Meta }

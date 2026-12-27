@@ -3,6 +3,7 @@ package framework
 // Transport constants define available transport protocols
 const (
 	TransportHTTP      = "http"
+	TransportCLI       = "cli"
 	TransportWebSocket = "websocket"
 	TransportSSE       = "sse"
 )

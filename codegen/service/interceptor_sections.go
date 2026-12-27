@@ -52,13 +52,13 @@ func streamWrapperTypesSection(name string, streams []*StreamInterceptorData, se
 
 func serverInterceptorWrappersSection(service string, interceptors []*InterceptorData) codegen.Section {
 	return codegen.NewJenniferSection("server-interceptor-wrappers", func(stmt *jen.Statement) {
-		addServerInterceptorWrappersSection(stmt, service, interceptors)
+		addInterceptorWrappersSection(stmt, service, interceptors, false)
 	})
 }
 
 func clientInterceptorWrappersSection(service string, interceptors []*InterceptorData) codegen.Section {
 	return codegen.NewJenniferSection("client-interceptor-wrappers", func(stmt *jen.Statement) {
-		addClientInterceptorWrappersSection(stmt, service, interceptors)
+		addInterceptorWrappersSection(stmt, service, interceptors, true)
 	})
 }
 
@@ -445,14 +445,6 @@ func addStreamWrapperTypesSection(stmt *jen.Statement, streams []*StreamIntercep
 		})
 	}
 	stmt.Line()
-}
-
-func addServerInterceptorWrappersSection(stmt *jen.Statement, service string, interceptors []*InterceptorData) {
-	addInterceptorWrappersSection(stmt, service, interceptors, false)
-}
-
-func addClientInterceptorWrappersSection(stmt *jen.Statement, service string, interceptors []*InterceptorData) {
-	addInterceptorWrappersSection(stmt, service, interceptors, true)
 }
 
 func addInterceptorWrappersSection(stmt *jen.Statement, service string, interceptors []*InterceptorData, client bool) {

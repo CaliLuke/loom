@@ -121,6 +121,10 @@ func NewClient(baseURL string, config *ClientConfig) (*Client, error) {
 
 // CallHTTPRaw makes a raw HTTP call with the given body
 func (c *Client) CallHTTPRaw(ctx context.Context, body []byte) (jsontext.Value, error) {
+	return c.post(ctx, body, true)
+}
+
+func (c *Client) post(ctx context.Context, body []byte, keepBadRequest bool) (jsontext.Value, error) {
 	endpoint := c.baseURL.ResolveReference(&url.URL{Path: c.config.JSONRPCPath})
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", endpoint.String(), bytes.NewReader(body))
 	if err != nil {
@@ -145,7 +149,7 @@ func (c *Client) CallHTTPRaw(ctx context.Context, body []byte) (jsontext.Value, 
 	}
 
 	// For error responses, still return the body
-	if resp.StatusCode == http.StatusBadRequest {
+	if keepBadRequest && resp.StatusCode == http.StatusBadRequest {
 		return jsontext.Value(respBody), nil
 	}
 
@@ -162,70 +166,31 @@ func (c *Client) CallHTTPRaw(ctx context.Context, body []byte) (jsontext.Value, 
 	return jsontext.Value(respBody), nil
 }
 
-// CallHTTP makes a JSON-RPC call over HTTP
-func (c *Client) CallHTTP(ctx context.Context, req JSONRPCRequest) (jsontext.Value, error) {
-	// Build JSON-RPC request envelope
-	envelope := map[string]any{
-		"method": req.Method,
-	}
-
-	// Add jsonrpc field if provided, or default to "2.0"
-	if req.JSONRPC != nil {
-		if *req.JSONRPC != "" {
-			envelope["jsonrpc"] = *req.JSONRPC
-		}
-		// If JSONRPC is explicitly set to empty string, omit the field
-	} else {
-		// Default behavior: include "jsonrpc": "2.0"
+// HTTPBody encodes a request for HTTP or SSE. An empty version override
+// omits the field for malformed-envelope scenarios.
+func (req JSONRPCRequest) HTTPBody() (jsontext.Value, error) {
+	envelope := map[string]any{"method": req.Method}
+	if req.JSONRPC == nil {
 		envelope["jsonrpc"] = "2.0"
+	} else if *req.JSONRPC != "" {
+		envelope["jsonrpc"] = *req.JSONRPC
 	}
-
 	if req.Params != nil {
 		envelope["params"] = req.Params
 	}
-	if req.ID != nil {
+	if req.HasID || req.ID != nil {
 		envelope["id"] = req.ID
 	}
+	return json.Marshal(envelope)
+}
 
-	data, err := json.Marshal(envelope)
+// CallHTTP makes a JSON-RPC call over HTTP.
+func (c *Client) CallHTTP(ctx context.Context, req JSONRPCRequest) (jsontext.Value, error) {
+	data, err := req.HTTPBody()
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
-
-	endpoint := c.baseURL.ResolveReference(&url.URL{Path: c.config.JSONRPCPath})
-	httpReq, err := http.NewRequestWithContext(ctx, "POST", endpoint.String(), bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	// Set headers
-	httpReq.Header.Set("Content-Type", "application/json")
-	for k, v := range c.config.Headers {
-		httpReq.Header.Set(k, v)
-	}
-
-	resp, err := c.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("request failed: %w", err)
-	}
-	defer resp.Body.Close() //nolint:errcheck
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response: %w", err)
-	}
-
-	// Check status code
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
-		return nil, fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
-	}
-
-	// For notifications, we expect no response body
-	if len(body) == 0 {
-		return nil, nil
-	}
-
-	return jsontext.Value(body), nil
+	return c.post(ctx, data, false)
 }
 
 // CallSSE makes a JSON-RPC call over SSE and returns all events.
@@ -253,26 +218,7 @@ func (c *Client) CallSSE(ctx context.Context, req JSONRPCRequest) ([]SSEEvent, e
 
 // OpenSSE opens an SSE request and returns after the response headers are available.
 func (c *Client) OpenSSE(ctx context.Context, req JSONRPCRequest) (*http.Response, error) {
-	// Build JSON-RPC request envelope
-	envelope := map[string]any{}
-	// Set jsonrpc per request: nil -> default to "2.0"; non-nil empty -> omit; otherwise use value
-	if req.JSONRPC != nil {
-		if *req.JSONRPC != "" {
-			envelope["jsonrpc"] = *req.JSONRPC
-		}
-	} else {
-		envelope["jsonrpc"] = "2.0"
-	}
-	// Method
-	envelope["method"] = req.Method
-	if req.Params != nil {
-		envelope["params"] = req.Params
-	}
-	if req.ID != nil {
-		envelope["id"] = req.ID
-	}
-
-	data, err := json.Marshal(envelope)
+	data, err := req.HTTPBody()
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}

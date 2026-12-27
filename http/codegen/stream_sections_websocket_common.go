@@ -3,8 +3,6 @@ package codegen
 import (
 	"strings"
 
-	"github.com/dave/jennifer/jen"
-
 	"github.com/CaliLuke/loom/codegen"
 )
 
@@ -49,14 +47,4 @@ func renderWebsocketUpgrade(endpoint *EndpointData, function string, recv bool, 
 	}
 	b.WriteString("\t}\n")
 	return b.String()
-}
-
-func addRawWebSocketGroup(group *jen.Group, code string) {
-	if strings.TrimSpace(code) == "" {
-		return
-	}
-	if strings.HasPrefix(code, "\n") {
-		group.Line()
-	}
-	group.Add(codegen.Expr(strings.TrimRight(code, "\n")))
 }

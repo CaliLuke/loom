@@ -19,8 +19,8 @@ Options:
   --output-dir PATH       Directory for artifacts. Default:
                           /tmp/loom-regen-compare-<repo>-<timestamp>
   --loom-root PATH        Local loom checkout. Default: current repo root
-  --loom-mcp-root PATH    Local loom-mcp checkout to replace github.com/CaliLuke/loom-mcp.
-                          Default: none
+  --loom-mcp-root PATH    Replace the module declared by this local loom-mcp
+                          checkout. Default: none
   --baseline-label NAME   Label for pinned dependency output. Default: baseline
   --candidate-label NAME  Label for local loom output. Default: candidate
   --keep-temp             Keep the temporary modfile directory.
@@ -120,9 +120,12 @@ fi
 [[ -f "$loom_root/go.mod" ]] || die "loom root is missing go.mod: $loom_root"
 if [[ -n "$loom_mcp_root" ]]; then
 	[[ -f "$loom_mcp_root/go.mod" ]] || die "loom-mcp root is missing go.mod: $loom_mcp_root"
+	loom_mcp_module="$(cd "$loom_mcp_root" && GOWORK=off go list -m -f '{{.Path}}')"
+	[[ "$loom_mcp_module" =~ ^github\.com/CaliLuke/loom-mcp(/v[0-9]+)?$ ]] ||
+		die "unexpected loom-mcp module: $loom_mcp_module"
 fi
 
-target_module="$(cd "$target_repo" && go list -m -f '{{.Path}}')"
+target_module="$(cd "$target_repo" && GOWORK=off go list -m -f '{{.Path}}')"
 if [[ -z "$design_package" ]]; then
 	design_package="${target_module}/design"
 fi
@@ -161,9 +164,14 @@ if [[ -f "$target_repo/go.sum" ]]; then
 fi
 (
 	cd "$temp_dir"
+	export GOWORK=off
 	go mod edit -replace "github.com/CaliLuke/loom=${loom_root}"
 	if [[ -n "$loom_mcp_root" ]]; then
-		go mod edit -replace "github.com/CaliLuke/loom-mcp=${loom_mcp_root}"
+		go mod edit -replace "${loom_mcp_module}=${loom_mcp_root}"
+		cd "$target_repo"
+		selected="$(go list -mod=mod -modfile="$temp_dir/go.mod" -m -f '{{with .Replace}}{{.Dir}}{{end}}' "$loom_mcp_module")"
+		[[ "$selected" -ef "$loom_mcp_root" ]] ||
+			die "candidate does not select $loom_mcp_module from $loom_mcp_root"
 	fi
 )
 
@@ -191,7 +199,14 @@ printf 'Generating local candidate into %s\n' "$candidate_root"
 ) >"$candidate_log" 2>&1
 
 printf 'Writing diff artifacts into %s\n' "$output_dir"
-diff -ruN "$baseline_gen" "$candidate_gen" >"$diff_patch" || true
+# Redirect the group so a failure to open the patch cannot look like diff's
+# exit status 1 (the two trees differ).
+{
+	diff -ruN "$baseline_gen" "$candidate_gen" || {
+		status=$?
+		[[ "$status" == 1 ]] || die "diff failed with status $status"
+	}
+} >"$diff_patch"
 
 python3 - "$baseline_gen" "$candidate_gen" "$summary_file" <<'PY'
 import collections
@@ -210,15 +225,17 @@ right_only = []
 def walk(rel):
     left = os.path.join(baseline, rel)
     right = os.path.join(candidate, rel)
-    cmp = filecmp.dircmp(left, right)
-    left_only.extend(os.path.join(rel, name).lstrip("./") for name in sorted(cmp.left_only))
-    right_only.extend(os.path.join(rel, name).lstrip("./") for name in sorted(cmp.right_only))
-    for name in sorted(cmp.diff_files):
-        changed.append(os.path.join(rel, name).lstrip("./"))
+    cmp = filecmp.dircmp(left, right, ignore=[])
+    _, different, errors = filecmp.cmpfiles(left, right, cmp.common_files, shallow=False)
+    for name in sorted(cmp.common_funny + errors):
+        sys.exit(f"cannot compare {os.path.join(rel, name)}: incompatible types or read error")
+    left_only.extend(os.path.join(rel, name) for name in sorted(cmp.left_only))
+    right_only.extend(os.path.join(rel, name) for name in sorted(cmp.right_only))
+    changed.extend(os.path.join(rel, name) for name in sorted(different))
     for name in sorted(cmp.common_dirs):
         walk(os.path.join(rel, name))
 
-walk(".")
+walk("")
 
 all_changed = sorted(set(changed + left_only + right_only))
 bucket_counts = collections.Counter()

@@ -115,19 +115,7 @@ func initExamples(target interface {
 	setExample(any)
 	setExamples(map[string]*ExampleRef)
 }, attr *expr.AttributeExpr, closeObjects bool, prepared *transportir.ValueTarget) {
-	if attr == nil {
-		return
-	}
-	if disabled, ok := attr.Meta.Last("openapi:example"); ok && disabled == "false" {
-		return
-	}
-	if objectContainsSuppressedOpenAPIExample(attr, closeObjects, map[string]struct{}{}, map[expr.DataType]struct{}{}) {
-		return
-	}
-	if isUnionWrapperObjectType(attr.Type) {
-		return
-	}
-	if closeObjects && isUnionType(attr.Type) {
+	if ShouldSuppressExamples(attr, closeObjects) {
 		return
 	}
 	requirePreparedExampleTarget(prepared)
