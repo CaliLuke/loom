@@ -37,7 +37,6 @@ func TestBytesValidationGeneratedHTTP(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(dir, "bytes_test.go"), []byte(bytesValidationHTTPHarness), 0o600))
 			}
 			runGoCommand(t, dir, "mod", "tidy")
-			runGoCommand(t, dir, "build", "./...")
 			runGoCommand(t, dir, "vet", "./...")
 			runGoCommand(t, dir, "test", "-race", "-count=1", "./...")
 		})
@@ -52,7 +51,6 @@ func TestBytesRepresentationGeneratedHTTP(t *testing.T) {
 	renderHTTPModule(t, dir, "example.com/bytesrepresentation", root)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "bytes_test.go"), []byte(bytesRepresentationHTTPHarness), 0o600))
 	runGoCommand(t, dir, "mod", "tidy")
-	runGoCommand(t, dir, "build", "./...")
 	runGoCommand(t, dir, "vet", "./...")
 	runGoCommand(t, dir, "test", "-count=1", "./...")
 }

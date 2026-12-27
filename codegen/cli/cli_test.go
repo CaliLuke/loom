@@ -13,9 +13,7 @@ import (
 )
 
 func TestJSONExampleHandlesEmptyMaps(t *testing.T) {
-	require.NotPanics(t, func() {
-		require.Equal(t, "{}", jsonExample(map[int]int{}))
-	})
+	require.Equal(t, "{}", jsonExample(map[int]int{}))
 }
 
 func TestJSONFlagTypeClassification(t *testing.T) {

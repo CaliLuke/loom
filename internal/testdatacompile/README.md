@@ -48,6 +48,8 @@ including the first failing phase and command diagnostics. It does not change
 the tracked expectations. Remove old observations before comparing run counts,
 or use a fresh directory. Ordinary unit tests run catalog/manifest checks;
 Make, `ci-local`, and the dedicated CI matrix run the complete compile tier.
+CI divides the largest domain, HTTP, between `^P` and `^[^P]` on the design
+name. These selectors cover every nonempty exported name exactly once.
 
 ## Expected failures
 

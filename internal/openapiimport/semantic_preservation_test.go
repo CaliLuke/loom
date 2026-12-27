@@ -47,7 +47,7 @@ func requireIndependentRegeneration(t *testing.T, moduleDir string) {
 		require.NoError(t, err)
 		before[name] = content
 	}
-	command := exec.Command(filepath.Join(moduleDir, "loom"), "gen", "example.com/imported/design", "-o", ".")
+	command := exec.Command(loomBinary(t), "gen", "example.com/imported/design", "-o", ".")
 	command.Dir = moduleDir
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, string(output))

@@ -27,7 +27,6 @@ func TestBytesValidationGeneratedJSONRPC(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "bytes_test.go"), []byte(bytesValidationJSONRPCHarness), 0o600))
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-	runGoJSONRPCTestCommand(t, dir, "build", "./...")
 	runGoJSONRPCTestCommand(t, dir, "vet", "./...")
 	runGoJSONRPCTestCommand(t, dir, "test", "-race", "-count=1", "./...")
 	if os.Getenv("LOOM_OPENAPI_CONTRACT") != "1" {

@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [http, grpc, generator, jsonrpc, importer, remaining]
+        lane: [http, http-rest, grpc, generator, generator-rest, jsonrpc, importer, remaining]
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -127,7 +127,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        domain: ['codegen/service', 'http/codegen', 'grpc/codegen', 'jsonrpc/codegen', 'expr']
+        # P-prefixed HTTP designs account for roughly half the corpus.
+        selector: ['codegen/service/', 'http/codegen/^P', 'http/codegen/^[^P]', 'grpc/codegen/', 'jsonrpc/codegen/', 'expr/']
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -138,7 +139,7 @@ jobs:
       - name: Install dependencies
         run: make depend-test
       - name: Compile exported testdata designs
-        run: make test-testdata-compile TESTDATA_RUN='TestDesigns/${{ matrix.domain }}/'
+        run: make test-testdata-compile TESTDATA_RUN='TestDesigns/${{ matrix.selector }}'
 
   # Run the same pinned latest-stable Redis image as local validation.
   pulse-redis:

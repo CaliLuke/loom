@@ -2,13 +2,10 @@ package codegen
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	. "github.com/CaliLuke/loom/dsl"
+	"github.com/CaliLuke/loom/internal/testingx"
 )
 
 func TestSelectedProblemBodyConstruction(t *testing.T) {
@@ -45,6 +42,7 @@ func TestSelectedProblemBodyConstruction(t *testing.T) {
 		{name: "type override", body: "type", override: true},
 		{name: "title override", body: "title", override: true},
 	}
+	batch := testingx.NewModuleBatch(t, checkoutPinnedLoomModule(t), "")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := RunHTTPDSL(t, func() {
@@ -91,17 +89,13 @@ func TestSelectedProblemBodyConstruction(t *testing.T) {
 					})
 				})
 			})
-			dir := t.TempDir()
-			renderHTTPModule(t, dir, "example.com/problems", root)
-			runGoCommand(t, dir, "mod", "edit", "-require=github.com/CaliLuke/loom@v1.10.0-alpha.9.0.20261012201303-8c7d8d711b9e")
-			runGoCommand(t, dir, "mod", "tidy")
-			runGoCommand(t, dir, "build", "./...")
+			c := batch.Case(t, tc.name, "example.com/problems")
+			renderHTTPModuleFiles(t, c.Dir, c.ModulePath+"/gen", root)
 			if !tc.custom {
 				harness := fmt.Sprintf(selectedProblemWireHarness, tc.body, tc.mapCode, tc.cookie, tc.empty, tc.shaped, tc.override, tc.mappedProperty)
-				require.NoError(t, os.WriteFile(filepath.Join(dir, "problem_test.go"), []byte(harness), 0o600))
-				runGoCommand(t, dir, "mod", "tidy")
-				runGoCommand(t, dir, "test", "-count=1", "./...")
+				c.WriteFile(t, "problem_test.go", harness)
 			}
 		})
 	}
+	batch.Check(t)
 }

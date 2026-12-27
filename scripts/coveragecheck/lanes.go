@@ -14,6 +14,8 @@ import (
 )
 
 type laneResult struct {
+	// Lane distinguishes complementary results with identical package inventories.
+	Lane string `json:"lane"`
 	// Source identifies the immutable revision tested by this lane.
 	Source string `json:"source"`
 	// ConfigHash binds the result to the coverage consumer and floor configuration.
@@ -26,10 +28,28 @@ type laneResult struct {
 	Packages []string `json:"packages"`
 }
 
-var suiteLanes = []string{"http", "grpc", "generator", "jsonrpc", "importer", "remaining"}
+var suiteLanes = []string{"http", "http-rest", "grpc", "generator", "generator-rest", "jsonrpc", "importer", "remaining"}
 
-// packageLane preserves whole-package shuffled execution. New packages belong
-// to remaining automatically, including packages selected by race build tags.
+// laneSelection partitions the two longest packages by top-level name.
+// -skip is the exact complement of -run, including examples and fuzz seeds.
+// Neither filter contains a slash, so every subtest stays with its parent.
+func laneSelection(lane string) (string, string) {
+	group, rest := strings.CutSuffix(lane, "-rest")
+	flag := "-run="
+	if rest {
+		flag = "-skip="
+	}
+	switch group {
+	case "generator":
+		return group, flag + "^Test[A-F]"
+	case "http":
+		return group, flag + "^Test[A-M]"
+	default:
+		return group, ""
+	}
+}
+
+// packageLane assigns new packages to remaining, including race-only packages.
 func packageLane(pkg string) string {
 	switch pkg {
 	case "github.com/CaliLuke/loom/http/codegen":
@@ -80,11 +100,15 @@ func suiteTestArgs(config baselineConfig, profile, timeout string) []string {
 	return slices.Insert(args, 1, "-race", "-shuffle=on")
 }
 
-func runSuiteCoverage(config baselineConfig, profile, timeout string) error {
+func runSuiteCoverage(config baselineConfig, profile, timeout, filter string) error {
 	if len(config.TestPackages) == 0 {
 		return os.WriteFile(profile, []byte("mode: atomic\n"), 0o600)
 	}
-	command := exec.Command("go", suiteTestArgs(config, profile, timeout)...)
+	args := suiteTestArgs(config, profile, timeout)
+	if filter != "" {
+		args = slices.Insert(args, 1, filter)
+	}
+	command := exec.Command("go", args...)
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	return command.Run()
@@ -115,7 +139,8 @@ func runLane(configPath, timeout, dir, source, lane string) error {
 	if err != nil {
 		return err
 	}
-	packages := lanePackages(all, lane)
+	group, filter := laneSelection(lane)
+	packages := lanePackages(all, group)
 	if len(packages) == 0 {
 		return fmt.Errorf("empty suite lane %s", lane)
 	}
@@ -129,11 +154,11 @@ func runLane(configPath, timeout, dir, source, lane string) error {
 	if err := os.Remove(marker); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	config = suiteCoverageConfig(config, selected, lanePackages(selected, lane))
-	if err := runSuiteCoverage(config, filepath.Join(partDir, "selected.out"), timeout); err != nil {
+	config = suiteCoverageConfig(config, selected, lanePackages(selected, group))
+	if err := runSuiteCoverage(config, filepath.Join(partDir, "selected.out"), timeout, filter); err != nil {
 		return fmt.Errorf("selected coverage: %w", err)
 	}
-	if err := runSuiteCoverage(baselineConfig{TestPackages: lanePackages(remaining, lane)}, filepath.Join(partDir, "remaining.out"), timeout); err != nil {
+	if err := runSuiteCoverage(baselineConfig{TestPackages: lanePackages(remaining, group)}, filepath.Join(partDir, "remaining.out"), timeout, filter); err != nil {
 		return fmt.Errorf("remaining coverage: %w", err)
 	}
 	configHash, err := fileDigest(configPath)
@@ -148,7 +173,7 @@ func runLane(configPath, timeout, dir, source, lane string) error {
 	if err != nil {
 		return err
 	}
-	result, err := json.Marshal(laneResult{Source: source, ConfigHash: configHash, SelectedHash: selectedHash, RemainingHash: remainingHash, Packages: packages})
+	result, err := json.Marshal(laneResult{Lane: lane, Source: source, ConfigHash: configHash, SelectedHash: selectedHash, RemainingHash: remainingHash, Packages: packages})
 	if err != nil {
 		return err
 	}
@@ -178,7 +203,8 @@ func mergeSuite(configPath, dir, source, profile string) error {
 	selected, remaining := []byte("mode: atomic\n"), []byte("mode: atomic\n")
 	for _, lane := range suiteLanes {
 		partDir := filepath.Join(dir, "coverage-"+lane)
-		protected, ordinary, err := readLane(partDir, source, configHash, lanePackages(all, lane))
+		group, _ := laneSelection(lane)
+		protected, ordinary, err := readLane(partDir, lane, source, configHash, lanePackages(all, group))
 		if err != nil {
 			return fmt.Errorf("lane %s: %w", lane, err)
 		}
@@ -209,7 +235,7 @@ func fileDigest(path string) (string, error) {
 }
 
 // readLane admits only complete results from this source and package partition.
-func readLane(dir, source, configHash string, packages []string) ([]byte, []byte, error) {
+func readLane(dir, lane, source, configHash string, packages []string) ([]byte, []byte, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "result.json"))
 	if err != nil {
 		return nil, nil, fmt.Errorf("incomplete lane: %w", err)
@@ -218,8 +244,8 @@ func readLane(dir, source, configHash string, packages []string) ([]byte, []byte
 	if err := json.Unmarshal(data, &result, json.RejectUnknownMembers(true)); err != nil {
 		return nil, nil, err
 	}
-	if result.Source != source || result.ConfigHash != configHash || !slices.Equal(result.Packages, packages) {
-		return nil, nil, errors.New("source, config or package inventory mismatch")
+	if result.Lane != lane || result.Source != source || result.ConfigHash != configHash || !slices.Equal(result.Packages, packages) {
+		return nil, nil, errors.New("lane, source, config or package inventory mismatch")
 	}
 	selected, err := readLaneProfile(filepath.Join(dir, "selected.out"), result.SelectedHash)
 	if err != nil {

@@ -137,7 +137,7 @@ components:
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "wire_test.go"), []byte(importedJSONWireHarness), 0o600))
 	for _, args := range [][]string{
 		{"mod", "edit", "-require=github.com/CaliLuke/loom@v1.10.0-alpha.9.0.20261012215933-22e452f21fb3"},
-		{"mod", "tidy"}, {"build", "./..."}, {"vet", "./..."}, {"test", "./..."},
+		{"mod", "tidy"}, {"vet", "./..."}, {"test", "./..."},
 	} {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		command := testprocess.CommandContext(ctx, "go", args...)

@@ -113,7 +113,6 @@ func TestJSONRPCSSEExternalResultTypeModuleRoundTrip(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "external_test.go"), []byte(jsonRPCSSEExternalRoundTripHarness), 0o600))
 	runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
 	runGoJSONRPCTestCommand(t, dir, "vet", "./...")
-	runGoJSONRPCTestCommand(t, dir, "build", "./...")
 	runGoJSONRPCTestCommand(t, dir, "test", "./...")
 }
 

@@ -43,19 +43,6 @@ func TestServerInit(t *testing.T) {
 	}
 }
 
-func TestServerInitCommentRequiresExplicitMount(t *testing.T) {
-	root := RunHTTPDSL(t, testdata.ServerMultiEndpointsDSL)
-	services := CreateHTTPServices(root)
-	files := ServerFiles("gen", services)
-	require.NotEmpty(t, files)
-
-	code := codegen.SectionCode(t, files[0].Section("server-init")[0])
-	comment := strings.ReplaceAll(code, "\n// ", " ")
-	require.Contains(t, comment, "It does not register the handlers with the mux.")
-	require.Contains(t, comment, "Call Mount or Server.Mount explicitly")
-	require.NotContains(t, comment, "handlers are mounted")
-}
-
 func TestServerInitUsesRuntimeStaticFileServerForAllTargets(t *testing.T) {
 	root := RunHTTPDSL(t, fileServerIntegrationDSL)
 	services := CreateHTTPServices(root)

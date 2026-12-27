@@ -11,6 +11,7 @@ import (
 
 	. "github.com/CaliLuke/loom/dsl"
 	"github.com/CaliLuke/loom/expr"
+	"github.com/CaliLuke/loom/internal/testingx"
 )
 
 // TestNullableNamedCollectionBodyRoundTrip preserves the destination array or
@@ -50,30 +51,28 @@ func TestNullableNamedCollectionBodyRoundTrip(t *testing.T) {
 			}, "{}", `{"a":null}`, `{"a":"bad"}`, "decode_payload", "invalid request body",
 		},
 	}
+	batch := testingx.NewModuleBatch(t, checkoutPinnedLoomModule(t), "")
 	for _, c := range cases {
 		for _, required := range []bool{false, true} {
-			for _, value := range []string{c.empty, c.populated} {
-				t.Run(c.name+"/required="+strconv.FormatBool(required)+"/"+value, func(t *testing.T) {
-					root := RunHTTPDSL(t, func() {
-						nullableNamedBodyDSL(c.typ(), required)()
-					})
-					dir := t.TempDir()
-					renderHTTPModule(t, dir, "example.com/namedbody", root)
-					harness := strings.NewReplacer(
-						"REQUIRED", strconv.FormatBool(required),
-						"VALID_JSON", strconv.Quote(value),
-						"INVALID_JSON", strconv.Quote(c.invalid),
-						"VALIDATION_CODE", strconv.Quote(c.invalidCode),
-						"VALIDATION_DETAIL", strconv.Quote(c.invalidMessage),
-					).Replace(nullableNamedBodyHarness)
-					require.NoError(t, os.WriteFile(filepath.Join(dir, "named_body_test.go"), []byte(harness), 0o600))
-					runGoCommand(t, dir, "mod", "tidy")
-					runGoCommand(t, dir, "vet", "./...")
-					runGoCommand(t, dir, "test", "-count=1", "./...")
+			name := c.name + "/required=" + strconv.FormatBool(required)
+			t.Run(name, func(t *testing.T) {
+				root := RunHTTPDSL(t, func() {
+					nullableNamedBodyDSL(c.typ(), required)()
 				})
-			}
+				specimen := batch.Case(t, name, "example.com/namedbody")
+				renderHTTPModuleFiles(t, specimen.Dir, specimen.ModulePath+"/gen", root)
+				harness := strings.NewReplacer(
+					"REQUIRED", strconv.FormatBool(required),
+					"VALID_JSON", strconv.Quote(c.empty)+", "+strconv.Quote(c.populated),
+					"INVALID_JSON", strconv.Quote(c.invalid),
+					"VALIDATION_CODE", strconv.Quote(c.invalidCode),
+					"VALIDATION_DETAIL", strconv.Quote(c.invalidMessage),
+				).Replace(nullableNamedBodyHarness)
+				specimen.WriteFile(t, "named_body_test.go", harness)
+			})
 		}
 	}
+	batch.Check(t)
 }
 
 // TestNullableNamedCollectionDefaults applies defaults only to absent fields.

@@ -63,7 +63,7 @@ likewise mutate detached graphs using source-node visited sets.
 and `TestNormalizationUsesSourceIdentity` cover both orders, independent same-ID
 nodes, shared references, cycles and unchanged sources. Existing HTTP and JSON-RPC
 `TestObjectDefaultsTransport` compile and exercise nested service-package types
-through their local body/CLI declarations. `TestUserTypePackageHTTPModuleCompiles`
+through their local body/CLI declarations. `TestUserTypePackageGeneratedCodeCompiles`
 checks request, response, error and streaming package placement.
 
 ## Metadata at a removed declaration edge

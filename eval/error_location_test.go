@@ -11,10 +11,6 @@ import (
 	"github.com/CaliLuke/loom/eval"
 )
 
-func TestReportErrorRecordsLocation(t *testing.T) {
-	t.Skip("computeErrorLocation intentionally skips eval package frames; this is tested from another package")
-}
-
 func TestValidationErrorsIncludeLocation(t *testing.T) {
 	var verr eval.ValidationErrors
 

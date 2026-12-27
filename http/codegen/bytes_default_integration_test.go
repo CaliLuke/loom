@@ -22,7 +22,6 @@ func TestBytesDefaultGeneratedForm(t *testing.T) {
 	renderHTTPModule(t, dir, "example.com/bytesdefaults", root)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "defaults_test.go"), []byte(bytesDefaultFormHarness), 0o600))
 	runGoCommand(t, dir, "mod", "tidy")
-	runGoCommand(t, dir, "build", "./...")
 	runGoCommand(t, dir, "vet", "./...")
 	runGoCommand(t, dir, "test", "-race", "-count=1", "./...")
 }

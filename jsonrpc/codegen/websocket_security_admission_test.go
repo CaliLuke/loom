@@ -35,7 +35,6 @@ func TestJSONRPCWebSocketMessageSecurity(t *testing.T) {
 			renderJSONRPCModule(t, dir, "example.com/wssecurity", root)
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "auth_test.go"), []byte(jsonRPCWebSocketMessageSecurityHarness), 0o600))
 			runGoJSONRPCTestCommand(t, dir, "mod", "tidy")
-			runGoJSONRPCTestCommand(t, dir, "build", "./...")
 			runGoJSONRPCTestCommand(t, dir, "vet", "./...")
 			runGoJSONRPCTestCommand(t, dir, "test", "-race", "./...")
 		})

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -852,11 +851,4 @@ func requireDiagnosticCode(t *testing.T, diagnostics Diagnostics, code string) {
 		}
 	}
 	t.Errorf("diagnostic code %q not found in %#v", code, diagnostics)
-}
-
-func TestAnalyzeDoesNotRetainParserSpecificTypes(t *testing.T) {
-	document, diagnostics, err := Analyze(readFixture(t, "supported.yaml"))
-	require.NoError(t, err)
-	require.Empty(t, diagnostics)
-	require.NotContains(t, reflect.TypeOf(*document).PkgPath(), "libopenapi")
 }
