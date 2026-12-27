@@ -147,10 +147,6 @@ func explicitReusableComponentName(value any) string {
 	}
 }
 
-func parameterHash(parameter *Parameter) (string, error) {
-	return hashReusableValue(parameter)
-}
-
 func requestBodyValue(ref *RequestBodyRef) *RequestBody {
 	if ref == nil {
 		return nil

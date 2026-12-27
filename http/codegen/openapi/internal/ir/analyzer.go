@@ -203,11 +203,6 @@ func (a *Analyzer) Components() map[string]*Schema {
 	return a.schemas
 }
 
-// SchemaFingerprints returns component fingerprints keyed by component name.
-func (a *Analyzer) SchemaFingerprints() map[string]string {
-	return a.schemaFingerprints
-}
-
 // AnalyzeSchema builds an IR schema for the given attribute.
 func (a *Analyzer) AnalyzeSchema(attr *expr.AttributeExpr, noref ...bool) *Schema {
 	context := exampleContext("schema", fingerprintAttribute(attr, a.closeObjects))

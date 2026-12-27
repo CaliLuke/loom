@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	"github.com/CaliLuke/loom/codegen"
 	"github.com/CaliLuke/loom/expr"
 	"github.com/CaliLuke/loom/http/codegen/openapi"
@@ -222,39 +220,6 @@ func TestTypesOnlyDifferByEnum(t *testing.T) {
 		t.Errorf("shared referenced type (%s) was: %v", name, string(jsoned))
 		return
 	}
-}
-
-func TestSchemafierUniquifyUsesStableHashSuffix(t *testing.T) {
-	sf := newSchemafier(expr.NewRandom("test"))
-	sf.schemas["CreateThreadRequest"] = openapi.NewSchema()
-	sf.schemas["CreateThreadRequest2"] = openapi.NewSchema()
-
-	name := sf.uniquify("CreateThreadRequest", "000000001234abcd000000000000000000000000000000000000000000000000")
-	if name != "CreateThreadRequest_000000001234abcd" {
-		t.Fatalf("got %q, expected deterministic hash suffix", name)
-	}
-
-	name = sf.uniquify("CreateThreadRequest2", "0000000000000099000000000000000000000000000000000000000000000000")
-	if name != "CreateThreadRequest2_0000000000000099" {
-		t.Fatalf("got %q, expected original trailing digits to be preserved", name)
-	}
-
-	name = sf.uniquify("FreshName", "000000000000beef000000000000000000000000000000000000000000000000")
-	if name != "FreshName" {
-		t.Fatalf("got %q, expected unsuffixed fresh name", name)
-	}
-}
-
-func TestClaimExplicitNamePanicsOnConflictingSchema(t *testing.T) {
-	sf := newSchemafier(expr.NewRandom("test"))
-	sf.schemaFingerprints["AuthSessionResponseBody"] = "first"
-
-	require.PanicsWithValue(t,
-		"openapi: explicit component name \"AuthSessionResponseBody\" is claimed by multiple different schemas; use distinct Meta(\"openapi:typename\", ...) values",
-		func() {
-			sf.claimExplicitName("AuthSessionResponseBody", "second")
-		},
-	)
 }
 
 func TestFingerprintAttribute(t *testing.T) {

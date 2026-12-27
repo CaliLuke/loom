@@ -1,9 +1,15 @@
 package framework
 
 import (
+	"cmp"
+	"encoding/json/jsontext"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // Sequence action types for streaming scenarios
@@ -28,7 +34,7 @@ type Scenario struct {
 
 // Request represents the JSON-RPC request to send
 type Request struct {
-	// JSONRPC allows overriding the JSON-RPC version field (defaults to "2.0", empty string means omit)
+	// JSONRPC defaults to "2.0". A dash omits the field.
 	JSONRPC string `yaml:"jsonrpc,omitempty"`
 	// Method overrides the scenario method if specified
 	Method string `yaml:"method,omitempty"`
@@ -43,6 +49,33 @@ type Expect struct {
 	Error  *ExpectError `yaml:"error,omitempty"`
 	// NoResponse indicates we expect no response (for notifications)
 	NoResponse bool `yaml:"no_response,omitempty"`
+}
+
+// UnmarshalYAML preserves an explicit null request ID, distinct from a notification.
+func (r *Request) UnmarshalYAML(node *yaml.Node) error {
+	type plain Request
+	return decodeWithID(node, (*plain)(r), &r.ID)
+}
+
+// UnmarshalYAML distinguishes an expected null ID from an unspecified ID.
+func (e *Expect) UnmarshalYAML(node *yaml.Node) error {
+	type plain Expect
+	return decodeWithID(node, (*plain)(e), &e.ID)
+}
+
+func decodeWithID(node *yaml.Node, target any, id *any) error {
+	if err := node.Decode(target); err != nil {
+		return err
+	}
+	if *id == nil && node.Kind == yaml.MappingNode {
+		for i := 0; i < len(node.Content); i += 2 {
+			if node.Content[i].Value == "id" {
+				*id = jsontext.Value("null")
+				break
+			}
+		}
+	}
+	return nil
 }
 
 // ExpectError represents an expected JSON-RPC error
@@ -85,16 +118,11 @@ type MethodInfo struct {
 }
 
 // ParseMethod parses a method name into its components.
-// Format: action_type[_modifier][_transport]
+// Format: [grpc_]action_type[_modifier][_transport]
 // Examples: echo_string, stream_object_final_sse, broadcast_string_ws
 // Returns error if the method name is invalid.
 func ParseMethod(method string) (MethodInfo, error) {
-	// Check for grpc_ prefix convention
-	grpc := false
-	if strings.HasPrefix(method, "grpc_") {
-		grpc = true
-		method = strings.TrimPrefix(method, "grpc_")
-	}
+	method, grpc := strings.CutPrefix(method, "grpc_")
 
 	parts := strings.Split(method, "_")
 	if len(parts) < 2 {
@@ -107,16 +135,14 @@ func ParseMethod(method string) (MethodInfo, error) {
 		GRPC:   grpc,
 	}
 
-	// Check if last part is a transport
 	if len(parts) > 2 {
 		lastPart := parts[len(parts)-1]
 		if lastPart == "sse" || lastPart == "ws" {
 			info.Transport = lastPart
-			parts = parts[:len(parts)-1] // Remove transport from parts
+			parts = parts[:len(parts)-1]
 		}
 	}
 
-	// Validate action
 	validActions := map[string]bool{
 		ActionEcho: true, ActionTransform: true, ActionGenerate: true,
 		ActionStream: true, ActionCollect: true, ActionBroadcast: true,
@@ -126,7 +152,6 @@ func ParseMethod(method string) (MethodInfo, error) {
 			info.Action, method, strings.Join(getMapKeys(validActions), ", "))
 	}
 
-	// Validate type
 	validTypes := map[string]bool{
 		TypeString: true, TypeArray: true, TypeObject: true,
 		TypeMap: true, TypeUser: true, TypeInt: true, TypeBool: true,
@@ -136,10 +161,11 @@ func ParseMethod(method string) (MethodInfo, error) {
 			info.Type, method, strings.Join(getMapKeys(validTypes), ", "))
 	}
 
-	// Check for modifier (3rd part after action and type)
-	if len(parts) >= 3 {
+	if len(parts) > 3 {
+		return MethodInfo{}, fmt.Errorf("invalid method name %q: unexpected suffix", method)
+	}
+	if len(parts) == 3 {
 		info.Modifier = parts[2]
-		// Validate modifier
 		validModifiers := map[string]bool{
 			ModifierNotify: true, ModifierError: true, ModifierValidate: true, ModifierFinal: true, ModifierIDMap: true,
 		}
@@ -204,24 +230,13 @@ func (info MethodInfo) HasStreamingResult() bool {
 
 // HasStreamingPayload returns true if this method streams payload
 func (info MethodInfo) HasStreamingPayload() bool {
-	if info.IsSSE() {
-		return false // SSE doesn't support streaming payload
-	}
-	if info.IsWebSocket() {
-		// All WebSocket methods have streaming payload for bidirectional support
-		// This allows them to receive requests and send responses/notifications
-		return true
-	}
-	return false
+	return info.IsWebSocket()
 }
 
 // GetMethod returns the effective JSON-RPC method name to use on the wire.
 // It strips the grpc_ prefix convention and preserves transport suffixes.
 func (r Request) GetMethod(fallback string) string {
-	base := r.Method
-	if base == "" {
-		base = fallback
-	}
+	base := cmp.Or(r.Method, fallback)
 	info, err := ParseMethod(base)
 	if err != nil {
 		return base
@@ -231,9 +246,5 @@ func (r Request) GetMethod(fallback string) string {
 
 // getMapKeys returns sorted keys from a map[string]bool
 func getMapKeys(m map[string]bool) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	return keys
+	return slices.Sorted(maps.Keys(m))
 }

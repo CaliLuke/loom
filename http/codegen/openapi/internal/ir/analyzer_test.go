@@ -130,7 +130,7 @@ func TestAnalyzerUsesJSONWireNamesForObjectContracts(t *testing.T) {
 			},
 		},
 	}
-	analyzer := NewAnalyzer(expr.NewRandom("wire-names"), false, WithExampleValue(openAPIExampleValueForTest))
+	analyzer := NewAnalyzer(expr.NewRandom("wire-names"), false, WithExampleValue(OpenAPIExampleValue))
 	schema := analyzer.AnalyzeSchema(attribute)
 
 	require.Contains(t, schema.Properties, "wire_name")
@@ -298,7 +298,7 @@ func TestAnalyzerKeepsUserTypeOccurrenceMetadataOutsideSharedComponent(t *testin
 func TestAnalyzerKeepsNamedAnyNullExampleOnOccurrence(t *testing.T) {
 	t.Parallel()
 
-	analyzer := NewAnalyzer(expr.NewRandom("ir"), false, WithExampleValue(openAPIExampleValueForTest))
+	analyzer := NewAnalyzer(expr.NewRandom("ir"), false, WithExampleValue(OpenAPIExampleValue))
 	anything := &expr.UserTypeExpr{
 		TypeName: "Anything",
 		AttributeExpr: &expr.AttributeExpr{
@@ -896,4 +896,25 @@ func TestAttributeForSchemaUsagePreservesCanonicalSchema(t *testing.T) {
 	require.Equal(t, "Pet", responseType.TypeName)
 	require.NotNil(t, expr.AsObject(responseType.Attribute().Type).Attribute("id"))
 	require.NotNil(t, expr.AsObject(responseType.Attribute().Type).Attribute("secret"))
+}
+
+func TestAnalyzerUniquifyUsesStableHashSuffix(t *testing.T) {
+	sf := NewAnalyzer(expr.NewRandom("test"), false)
+	sf.schemas["CreateThreadRequest"] = &Schema{}
+	sf.schemas["CreateThreadRequest2"] = &Schema{}
+
+	name := sf.Uniquify("CreateThreadRequest", "000000001234abcd000000000000000000000000000000000000000000000000")
+	if name != "CreateThreadRequest_000000001234abcd" {
+		t.Fatalf("got %q, expected deterministic hash suffix", name)
+	}
+
+	name = sf.Uniquify("CreateThreadRequest2", "0000000000000099000000000000000000000000000000000000000000000000")
+	if name != "CreateThreadRequest2_0000000000000099" {
+		t.Fatalf("got %q, expected original trailing digits to be preserved", name)
+	}
+
+	name = sf.Uniquify("FreshName", "000000000000beef000000000000000000000000000000000000000000000000")
+	if name != "FreshName" {
+		t.Fatalf("got %q, expected unsuffixed fresh name", name)
+	}
 }

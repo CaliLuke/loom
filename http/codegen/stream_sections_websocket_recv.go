@@ -218,7 +218,7 @@ func addWebsocketRecvSection(stmt *jen.Statement, ws *WebSocketData) {
 			var b strings.Builder
 			writeWebsocketRecvVars(&b, ws)
 			writeClientWebsocketRecvBody(&b, ws, "context.Background()")
-			addRawWebSocketGroup(group, b.String())
+			appendHTTPRawBlock(group, b.String())
 		})
 	stmt.Line()
 	codegen.Doc(stmt, ws.RecvWithContextDesc)
@@ -238,7 +238,7 @@ func addWebsocketRecvSection(stmt *jen.Statement, ws *WebSocketData) {
 				writeWebSocketContextGuard(&b, "rv")
 				writeClientWebsocketRecvBody(&b, ws, "ctx")
 			}
-			addRawWebSocketGroup(group, b.String())
+			appendHTTPRawBlock(group, b.String())
 		})
 	stmt.Line()
 }

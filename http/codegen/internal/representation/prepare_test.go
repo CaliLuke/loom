@@ -36,7 +36,7 @@ func TestSchemaPreparationDoesNotSelectOrSynthesize(t *testing.T) {
 	target := prepared.Endpoints[0].Request.BodyValue
 	require.NoError(t, target.Error)
 	require.Zero(t, target.Source.Example.Outcome())
-	fields := underlyingPlan(target.Plan.Root()).Members()
+	fields := planStructural(target.Plan.Root()).Members()
 	require.Len(t, fields, 2)
 	require.Equal(t, expr.ValueCodecJSON, fields[0].Node.Codec())
 	require.Equal(t, expr.ValueCodecCustom, fields[1].Node.Codec())
@@ -49,19 +49,12 @@ func TestSchemaPreparationDoesNotSelectOrSynthesize(t *testing.T) {
 	require.Equal(t, target.Selection, paired.Selection)
 	paired = BuildValuePlan(paired, emitter.Endpoints[0].Request.Body, schemaContext(true), expr.ValuePlanSchema)
 	require.NoError(t, paired.Error)
-	actual := underlyingPlan(paired.Plan.Root()).Members()
+	actual := planStructural(paired.Plan.Root()).Members()
 	for i := range fields {
 		require.Equal(t, fields[i].Name, actual[i].Name)
 		require.Equal(t, fields[i].WireName, actual[i].WireName)
 		require.Equal(t, fields[i].Node.Codec(), actual[i].Node.Codec())
 	}
-}
-
-func underlyingPlan(node expr.ValuePlanNode) expr.ValuePlanNode {
-	for node.Underlying().Valid() {
-		node = node.Underlying()
-	}
-	return node
 }
 
 func TestSchemaPreparationMappedLocationAncestry(t *testing.T) {

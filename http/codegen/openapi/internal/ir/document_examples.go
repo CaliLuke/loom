@@ -28,45 +28,80 @@ func (number openAPIJSONNumber) MarshalYAML() (any, error) {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: string(number)}, nil
 }
 
-func objectContainsSuppressedOpenAPIExample(attr *expr.AttributeExpr, closeObjects bool, seenUT map[string]struct{}, seenDT map[expr.DataType]struct{}) bool {
-	if attr == nil || attr.Type == nil {
-		return false
-	}
-	if _, ok := seenDT[attr.Type]; ok {
-		return false
-	}
-	seenDT[attr.Type] = struct{}{}
+type examplePosition uint8
 
-	switch actual := attr.Type.(type) {
+const (
+	metadataOnly examplePosition = iota
+	collectionItem
+	ordinaryExample
+	suppressUnion
+)
+
+type exampleVisit struct {
+	attr *expr.AttributeExpr
+	pos  examplePosition
+}
+
+type exampleFilter struct {
+	closeObjects bool
+	seen         map[exampleVisit]bool
+}
+
+// ShouldSuppressExamples keeps disabled examples out of containing values.
+// Closed objects and single-field wrappers also suppress union examples.
+func ShouldSuppressExamples(attr *expr.AttributeExpr, closeObjects bool) bool {
+	filter := exampleFilter{closeObjects: closeObjects, seen: make(map[exampleVisit]bool)}
+	root := ordinaryExample
+	if closeObjects {
+		root = suppressUnion
+	}
+	return attr == nil || filter.suppress(attr, root)
+}
+
+func (f *exampleFilter) suppress(a *expr.AttributeExpr, pos examplePosition) bool {
+	// Two occurrences of one type can have different field metadata.
+	key := exampleVisit{a, pos}
+	if a == nil || f.seen[key] {
+		return false
+	}
+	f.seen[key] = true
+	if value, ok := a.Meta.Last("openapi:example"); ok && value == "false" {
+		return true
+	}
+	if f.suppress(a.AdditionalAttributes, metadataOnly) {
+		return true
+	}
+
+	// Collections can represent union items in their own examples.
+	item := collectionItem
+	if pos == metadataOnly {
+		item = metadataOnly
+	}
+	switch typ := a.Type.(type) {
 	case expr.UserType:
-		id := actual.ID()
-		if _, ok := seenUT[id]; ok {
-			return false
-		}
-		seenUT[id] = struct{}{}
-		return objectContainsSuppressedOpenAPIExample(actual.Attribute(), closeObjects, seenUT, seenDT)
+		return f.suppress(typ.Attribute(), pos)
 	case *expr.Array:
-		return objectContainsSuppressedOpenAPIExample(actual.ElemType, closeObjects, seenUT, seenDT)
+		return f.suppress(typ.ElemType, item)
 	case *expr.Map:
-		return objectContainsSuppressedOpenAPIExample(actual.KeyType, closeObjects, seenUT, seenDT) ||
-			objectContainsSuppressedOpenAPIExample(actual.ElemType, closeObjects, seenUT, seenDT)
+		return f.suppress(typ.KeyType, item) || f.suppress(typ.ElemType, item)
 	case *expr.Object:
-		for _, nat := range *actual {
-			if nat == nil || nat.Attribute == nil {
-				continue
-			}
-			if disabled, ok := nat.Attribute.Meta.Last("openapi:example"); ok && disabled == "false" {
-				return true
-			}
-			if isUnionWrapperObjectTypeSeen(nat.Attribute.Type, seenUT, seenDT) {
-				return true
-			}
-			if closeObjects && isUnionTypeSeen(nat.Attribute.Type, seenUT) {
-				return true
-			}
-			if objectContainsSuppressedOpenAPIExample(nat.Attribute, closeObjects, seenUT, seenDT) {
-				return true
-			}
+		child := ordinaryExample
+		if pos == metadataOnly {
+			child = metadataOnly
+		} else if f.closeObjects || (pos != collectionItem && len(*typ) == 1) {
+			child = suppressUnion
+		}
+		return f.anyField(*typ, child)
+	case *expr.Union:
+		return pos == suppressUnion || f.anyField(typ.Values, metadataOnly)
+	}
+	return false
+}
+
+func (f *exampleFilter) anyField(fields []*expr.NamedAttributeExpr, pos examplePosition) bool {
+	for _, field := range fields {
+		if field != nil && f.suppress(field.Attribute, pos) {
+			return true
 		}
 	}
 	return false
@@ -629,54 +664,6 @@ func normalizeOpenAPIExample(val any) any {
 		default:
 			return val
 		}
-	}
-}
-
-func isUnionWrapperObjectType(dt expr.DataType) bool {
-	return isUnionWrapperObjectTypeSeen(dt, map[string]struct{}{}, map[expr.DataType]struct{}{})
-}
-
-func isUnionWrapperObjectTypeSeen(dt expr.DataType, seenUT map[string]struct{}, seenDT map[expr.DataType]struct{}) bool {
-	if dt == nil {
-		return false
-	}
-	if _, ok := seenDT[dt]; ok {
-		return false
-	}
-	seenDT[dt] = struct{}{}
-	obj, ok := unwrapExampleDataType(dt, seenUT).(*expr.Object)
-	if !ok || len(*obj) != 1 {
-		return false
-	}
-	fieldType := (*obj)[0].Attribute.Type
-	return isUnionTypeSeen(fieldType, seenUT) || isUnionWrapperObjectTypeSeen(fieldType, seenUT, seenDT)
-}
-
-func isUnionType(dt expr.DataType) bool {
-	return isUnionTypeSeen(dt, map[string]struct{}{})
-}
-
-func isUnionTypeSeen(dt expr.DataType, seen map[string]struct{}) bool {
-	_, ok := unwrapExampleDataType(dt, seen).(*expr.Union)
-	return ok
-}
-
-func unwrapExampleDataType(dt expr.DataType, seen map[string]struct{}) expr.DataType {
-	for {
-		ut, ok := dt.(expr.UserType)
-		if !ok {
-			return dt
-		}
-		id := ut.ID()
-		if _, ok := seen[id]; ok {
-			return nil
-		}
-		seen[id] = struct{}{}
-		attr := ut.Attribute()
-		if attr == nil {
-			return nil
-		}
-		dt = attr.Type
 	}
 }
 

@@ -140,7 +140,7 @@ func buildOperationFromIR(operationIR *openapiir.Operation) *Operation {
 		Responses:    responsesFromIR(operationIR.Responses),
 		Security:     cloneOperationSecurity(operationIR.Security),
 		Deprecated:   operationIR.Deprecated,
-		ExternalDocs: externalDocsFromIR(operationIR.ExternalDocs),
+		ExternalDocs: openapiir.RenderExternalDocs(operationIR.ExternalDocs),
 		Extensions:   cloneStringAnyMap(operationIR.Extensions),
 	}
 }

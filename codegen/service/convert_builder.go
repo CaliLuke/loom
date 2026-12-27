@@ -131,7 +131,7 @@ func convertSection(name string, data convertData) codegen.Section {
 			if data.ErrorAware {
 				group.Id("transformErr").Op(":=").New(jen.Error())
 			}
-			appendConvertRawBlock(group, data.Code)
+			appendRawBlock(group, data.Code)
 			group.Line()
 			if data.ErrorAware {
 				group.If(jen.Op("*").Id("transformErr").Op("!=").Nil()).Block(
@@ -157,7 +157,7 @@ func createSection(name string, data convertData) codegen.Section {
 			if data.ErrorAware {
 				group.Id("transformErr").Op(":=").New(jen.Error())
 			}
-			appendConvertRawBlock(group, data.Code)
+			appendRawBlock(group, data.Code)
 			if data.ErrorAware {
 				group.If(jen.Op("*").Id("transformErr").Op("!=").Nil()).Block(jen.Return(jen.Op("*").Id("transformErr")))
 			}
@@ -178,7 +178,7 @@ func transformHelperSection(name string, data *codegen.TransformFunctionData) co
 				params.Id("transformErr").Op("*").Error()
 			}
 		}).Add(codegen.TypeRef(data.ResultTypeRef)).BlockFunc(func(group *jen.Group) {
-			appendConvertRawBlock(group, data.Code)
+			appendRawBlock(group, data.Code)
 			group.Line()
 			group.Return(jen.Id("res"))
 		})
@@ -186,7 +186,7 @@ func transformHelperSection(name string, data *codegen.TransformFunctionData) co
 	})
 }
 
-func appendConvertRawBlock(group *jen.Group, code string) {
+func appendRawBlock(group *jen.Group, code string) {
 	if strings.TrimSpace(code) == "" {
 		return
 	}

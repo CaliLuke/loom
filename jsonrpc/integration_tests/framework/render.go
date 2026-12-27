@@ -59,7 +59,7 @@ func renderMethodDSL(m *MethodData) string {
 		fmt.Fprintf(&b, "\t\tServerSentEvents(func() { SSENotificationMethod(%q) })\n", m.Name)
 	}
 	b.WriteString("\t})\n")
-	if shouldGenerateGRPC(m) {
+	if m.Info.GRPC {
 		b.WriteString("\tGRPC(func() {})\n")
 	}
 	b.WriteString("})")
@@ -525,10 +525,6 @@ func collectRequired(fields []FieldSpec) []string {
 		}
 	}
 	return required
-}
-
-func shouldGenerateGRPC(m *MethodData) bool {
-	return m.Info.GRPC
 }
 
 func indentBlock(s string, tabs int) string {

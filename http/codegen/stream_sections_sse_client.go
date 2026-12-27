@@ -172,7 +172,7 @@ func addSSEClientSection(stmt *jen.Statement, ed *EndpointData) {
 		Params(jen.Id("ctx").Qual("context", "Context")).
 		Params(jen.Id("event").Add(codegen.TypeRef(ed.SSE.EventTypeRef)), jen.Id("err").Error()).
 		BlockFunc(func(group *jen.Group) {
-			addRawWebSocketGroup(group, renderSSEClientRecvBody())
+			appendHTTPRawBlock(group, renderSSEClientRecvBody())
 		})
 	stmt.Line()
 	codegen.Doc(stmt, "Close closes the SSE stream and releases any associated resources.")
@@ -182,7 +182,7 @@ func addSSEClientSection(stmt *jen.Statement, ed *EndpointData) {
 		Params().
 		Error().
 		BlockFunc(func(group *jen.Group) {
-			addRawWebSocketGroup(group, renderSSEClientCloseBody())
+			appendHTTPRawBlock(group, renderSSEClientCloseBody())
 		})
 	stmt.Line()
 	stmt.Add(codegen.Expr(strings.TrimSpace(renderSSEClientProcessEvent(implName, ed))))

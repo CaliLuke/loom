@@ -472,7 +472,7 @@ func parseAttributeArgs(baseAttr *expr.AttributeExpr, args ...any) (expr.DataTyp
 			// A function constructor evaluates before later Type declarations,
 			// just like the compact constructor. Both retain the same reference
 			// until the root's ordinary type-reference preparation resolves it.
-			if parent := currentOneOfParent(); parent != nil {
+			if parent := currentAttribute(); parent != nil {
 				if _, union := parent.Type.(*expr.Union); union {
 					dataType = resolveOneOfVariantType(name)
 					return

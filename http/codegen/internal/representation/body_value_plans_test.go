@@ -47,8 +47,8 @@ func TestBodyMediaCaptureRebuildAndSlotIsolation(t *testing.T) {
 	field.Meta = expr.MetaExpr{"struct:tag:json": {"renamed"}}
 	rebuilt := prepareBodyValuePlans(response.BodyValue, nil, response.Body, context)
 	require.NoError(t, rebuilt.Error)
-	require.Equal(t, "count", underlyingPlan(first.Plan.Root()).Members()[0].WireName)
-	require.Equal(t, "renamed", underlyingPlan(rebuilt.Plan.Root()).Members()[0].WireName)
+	require.Equal(t, "count", planStructural(first.Plan.Root()).Members()[0].WireName)
+	require.Equal(t, "renamed", planStructural(rebuilt.Plan.Root()).Members()[0].WireName)
 	require.NotSame(t, first.ProjectionContext, rebuilt.ProjectionContext, "a new preparation captures fresh mutable input")
 }
 

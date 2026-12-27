@@ -45,19 +45,14 @@ func NewGenerator(workDir string, methods map[string]MethodInfo) *Generator {
 
 // Generate runs the full generation pipeline.
 func (g *Generator) Generate() error {
-	// 1. Build design data
 	design := g.buildDesignData()
-	// 2. Render design
 	if err := g.renderDesign(design); err != nil {
 		return err
 	}
-	// 3. Run loom gen/example
 	if err := g.runPostGeneration(); err != nil {
 		return fmt.Errorf("post generation: %w", err)
 	}
-	// 4. Build implementation data
 	impl := g.buildImplementationData(design)
-	// 5. Render implementations
 	if err := g.renderImplementation(impl); err != nil {
 		return err
 	}
@@ -73,7 +68,7 @@ func (g *Generator) buildDesignData() *DesignData {
 		if _, exists := serviceMap[serviceName]; !exists {
 			serviceMap[serviceName] = &ServiceData{
 				Name:          serviceName,
-				Title:         goify(serviceName),
+				Title:         codegen.Goify(serviceName, true),
 				Description:   fmt.Sprintf("Test service for %s", serviceName),
 				JSONRPCPath:   g.getJSONRPCPath(serviceName),
 				JSONRPCMethod: g.getJSONRPCMethod(serviceName),
@@ -147,7 +142,7 @@ func (g *Generator) renderImplementation(impl *ImplementationData) error {
 func (g *Generator) buildMethodData(info MethodInfo) *MethodData {
 	data := &MethodData{
 		Name:             info.Name(),
-		GoName:           goify(info.Name()),
+		GoName:           codegen.Goify(info.Name(), true),
 		Description:      g.getMethodDescription(info),
 		Info:             info,
 		IsNotification:   info.Modifier == ModifierNotify,
@@ -463,9 +458,6 @@ func (g *Generator) runPostGeneration() error {
 	}
 	return nil
 }
-
-// goify converts a string to a Go identifier.
-func goify(s string) string { return codegen.Goify(s, true) }
 
 // methodPair captures a DSL name and its corresponding Go name from the generated code.
 type methodPair struct{ dsl, goName string }

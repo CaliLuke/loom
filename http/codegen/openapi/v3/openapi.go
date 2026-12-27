@@ -342,18 +342,6 @@ type operationWithSecurity struct {
 	ExternalDocs *openapi.ExternalDocs   `json:"externalDocs,omitzero" yaml:"externalDocs,omitempty"`
 }
 
-// MediaType implements exampler
-func (m *MediaType) setExample(val any)                     { m.Example = val }
-func (m *MediaType) setExamples(val map[string]*ExampleRef) { m.Examples = val }
-
-// Header implements exampler
-func (h *Header) setExample(val any)                     { h.Example = val }
-func (h *Header) setExamples(val map[string]*ExampleRef) { h.Examples = val }
-
-// Parameter implements exampler
-func (p *Parameter) setExample(val any)                     { p.Example = val }
-func (p *Parameter) setExamples(val map[string]*ExampleRef) { p.Examples = val }
-
 // MarshalJSON returns the JSON encoding of o.
 func (o OpenAPI) MarshalJSON() ([]byte, error) {
 	return openapi.MarshalJSON(_OpenAPI(o), o.Extensions)

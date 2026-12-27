@@ -82,7 +82,7 @@ func multipartRequestEncoderSection(data *MultipartData) codegen.Section {
 										Params(jen.Id("v").Any()).
 										Error().
 										BlockFunc(func(group *jen.Group) {
-											addRawWebSocketGroup(group, "p := v.("+data.Payload.Ref+")\nif err := encoderFn(mw, p); err != nil {\n\treturn err\n}\nr.Body = io.NopCloser(body)\nr.Header.Set(\"Content-Type\", mw.FormDataContentType())\nreturn mw.Close()")
+											appendHTTPRawBlock(group, "p := v.("+data.Payload.Ref+")\nif err := encoderFn(mw, p); err != nil {\n\treturn err\n}\nr.Body = io.NopCloser(body)\nr.Header.Set(\"Content-Type\", mw.FormDataContentType())\nreturn mw.Close()")
 										}),
 								),
 							),
@@ -285,7 +285,7 @@ func addServerSSESection(stmt *jen.Statement, ed *EndpointData) {
 		Params(jen.Id("ctx").Qual("context", "Context"), jen.Id("v").Add(codegen.TypeRef(ed.SSE.EventTypeRef))).
 		Error().
 		BlockFunc(func(group *jen.Group) {
-			addRawWebSocketGroup(group, renderServerSSESendWithContextBody(ed))
+			appendHTTPRawBlock(group, renderServerSSESendWithContextBody(ed))
 		})
 	stmt.Line()
 	codegen.Doc(stmt, "Close completes the SSE response successfully and prevents later control or event writes.")

@@ -28,6 +28,8 @@ func TestParseMethod(t *testing.T) {
 		{"_string", "", "", "", true},
 		{"", "", "", "", true},
 		{"echo__string", "", "", "", true},
+		{"echo_string_notify_typo", "", "", "", true},
+		{"grpc_echo_string_notify_typo_ws", "", "", "", true},
 	}
 
 	for _, tt := range tests {

@@ -19,6 +19,8 @@
 #   // nolint: namescope
 
 set -euo pipefail
+# shellcheck source=scripts/lint_grep.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lint_grep.sh"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -34,23 +36,26 @@ TARGETS=(
 #   fmt.Sprintf("%s.%s%s", pkg, TypeName, suffix)
 PATTERN='fmt\.Sprintf\(\s*"%s\.%s'
 
+paths="$(mktemp)"
+trap 'rm -f "$paths"' EXIT
 exit_status=0
 
 for dir in "${TARGETS[@]}"; do
   if [[ ! -d "${dir}" ]]; then
     continue
   fi
+  find "${dir}" -type f -name '*.go' -print0 >"$paths"
   while IFS= read -r -d '' file; do
     case "${file}" in
       */testdata/*|*/testing.go|*_test.go|*/gen/*) continue ;;
     esac
-    matches="$(grep -nHE "${PATTERN}" "${file}" 2>/dev/null | grep -v 'nolint: namescope' || true)"
+    matches="$(lint_grep grep -nHE "${PATTERN}" "${file}" | lint_grep grep -v 'nolint: namescope')"
     if [[ -n "${matches}" ]]; then
       echo "name-scope lint: manual package-qualified type reference:" >&2
       echo "${matches}" >&2
       exit_status=1
     fi
-  done < <(find "${dir}" -type f -name '*.go' -print0)
+  done <"$paths"
 done
 
 if (( exit_status != 0 )); then

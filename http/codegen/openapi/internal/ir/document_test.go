@@ -405,7 +405,7 @@ func TestOpenAPIExampleValueMatchesRecursiveNumericEnums(t *testing.T) {
 	value, ok := OpenAPIExampleValue(attribute, example)
 	require.True(t, ok)
 	require.Equal(t, example, value)
-	require.True(t, exampleValuesEqual(openAPIJSONNumber("18446744073709551615"), ^uint64(0)))
+	require.True(t, untaggedBranchExampleMatches(&expr.AttributeExpr{Type: expr.UInt64, Validation: &expr.ValidationExpr{Values: []any{^uint64(0)}}}, openAPIJSONNumber("18446744073709551615")))
 }
 
 func TestBuildDocumentUsesExplicitRequestBodyDescriptionMeta(t *testing.T) {
@@ -749,10 +749,6 @@ func TestBuildDocumentMixedTransportContracts(t *testing.T) {
 	async, ok = socket.Extensions[asyncContractExtensionName].(map[string]any)
 	require.True(t, ok)
 	require.Equal(t, "websocket", async["transport"])
-}
-
-func openAPIExampleValueForTest(attr *expr.AttributeExpr, raw any) (any, bool) {
-	return OpenAPIExampleValue(attr, raw)
 }
 
 func mixedTransportDocumentDSL() {

@@ -1,26 +1,14 @@
 package openapiv3
 
 import (
-	"encoding/json/v2"
 	"testing"
+
+	openapiir "github.com/CaliLuke/loom/http/codegen/openapi/internal/ir"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/CaliLuke/loom/expr"
 )
-
-type exampleTarget struct {
-	example  any
-	examples map[string]*ExampleRef
-}
-
-func (target *exampleTarget) setExample(value any) {
-	target.example = value
-}
-
-func (target *exampleTarget) setExamples(values map[string]*ExampleRef) {
-	target.examples = values
-}
 
 func TestShouldSuppressOpenAPIExamplesHandlesRecursiveUserTypes(t *testing.T) {
 	node := &expr.UserTypeExpr{
@@ -34,21 +22,21 @@ func TestShouldSuppressOpenAPIExamplesHandlesRecursiveUserTypes(t *testing.T) {
 	})
 
 	attr := &expr.AttributeExpr{Type: node}
-	require.False(t, shouldSuppressOpenAPIExamples(attr, false))
+	require.False(t, openapiir.ShouldSuppressExamples(attr, false))
 }
 
-func TestExplicitNullExampleMarshalsAsPresentNull(t *testing.T) {
-	attribute := &expr.AttributeExpr{
-		Type:         expr.String,
-		Nullable:     true,
-		UserExamples: []*expr.ExampleExpr{{ExplicitNull: true}},
+func TestSuppressedNestedExampleDoesNotReachParent(t *testing.T) {
+	leaf := &expr.AttributeExpr{Type: expr.String}
+	child := &expr.AttributeExpr{Type: &expr.Object{
+		{Name: "hidden", Attribute: leaf},
+		{Name: "other", Attribute: &expr.AttributeExpr{Type: expr.String}},
+	}}
+	root := &expr.AttributeExpr{
+		Type:         &expr.Object{{Name: "child", Attribute: child}},
+		UserExamples: []*expr.ExampleExpr{{Value: map[string]any{"child": map[string]any{"hidden": "private", "other": "public"}}}},
 	}
-	target := new(exampleTarget)
-	initExamples(target, attribute, nil, false)
-
-	encoded, err := json.Marshal(struct {
-		Example any `json:"example,omitzero"`
-	}{Example: target.example})
-	require.NoError(t, err)
-	require.JSONEq(t, `{"example":null}`, string(encoded))
+	render := func() any { return newSchemafier(expr.NewRandom("nested")).schemafy(root).Example }
+	require.NotNil(t, render())
+	leaf.Meta = expr.MetaExpr{"openapi:example": {"false"}}
+	require.Nil(t, render())
 }

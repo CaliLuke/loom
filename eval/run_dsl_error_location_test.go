@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -90,7 +91,7 @@ func TestRunDSL_ValidationErrorLocation(t *testing.T) {
 	}
 
 	expectedFile, expectedLine := dslDeclLocation(t, dsl)
-	expected := "[" + expectedFile + ":" + itoa(expectedLine) + "] expr: bad"
+	expected := "[" + expectedFile + ":" + strconv.Itoa(expectedLine) + "] expr: bad"
 	if got := err.Error(); got != expected {
 		t.Fatalf("unexpected error message:\n got: %q\nwant: %q", got, expected)
 	}

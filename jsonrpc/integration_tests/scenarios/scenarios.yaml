@@ -1201,7 +1201,6 @@ scenarios:
         code: -32700
         message: "Parse error"
 
-  # TODO: This test expects Loom to validate JSON-RPC protocol version
   - name: "missing_jsonrpc_version"
     transport: "http"
     request:
@@ -1315,23 +1314,20 @@ scenarios:
           params:
             value: "Stream 4 of 4"
 
-  # Mixed HTTP (CLI) and JSON-RPC (direct) for the same method
+  # The generated CLI chooses its own request ID.
   - name: "mixed_http_cli_echo"
     method: "echo_string"
-    transport: "http"
+    transport: "cli"
     request:
       params: "hello from cli"
-      id: "mixed-cli-1"
-      # No jsonrpc field -> executor uses CLI path
     expect:
-      id: "mixed-cli-1"
       result: "hello from cli"
 
   - name: "mixed_http_jsonrpc_direct_echo"
     method: "echo_string"
     transport: "http"
     request:
-      jsonrpc: "2.0"  # Force direct HTTP JSON-RPC (skip CLI)
+      jsonrpc: "2.0"
       id: "mixed-direct-1"
       method: "echo_string"
       params: "hello from direct"
@@ -1385,7 +1381,7 @@ scenarios:
       id: "missing-method-1"
       error:
         code: -32600
-        message: "Invalid request"
+        message: "Missing method field"
 
   # Additional WebSocket ID-type coverage
   - name: "websocket_null_id"

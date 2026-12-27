@@ -384,8 +384,8 @@ func TestErrorEncoderConcurrentDefaultFormatter(t *testing.T) {
 			defer wg.Done()
 			w := httptest.NewRecorder()
 			err := encoder(context.Background(), w, errors.New("boom"))
-			require.NoError(t, err)
-			require.Equal(t, http.StatusInternalServerError, w.Code)
+			assert.NoError(t, err)
+			assert.Equal(t, http.StatusInternalServerError, w.Code)
 		}()
 	}
 	wg.Wait()

@@ -191,7 +191,6 @@ func (f *File) Render(dir string) (string, error) {
 		return "", err
 	}
 
-	// Run finalizer if any
 	if f.FinalizeFunc != nil {
 		if err := f.FinalizeFunc(path); err != nil {
 			return "", err
@@ -226,7 +225,6 @@ func (s *SectionTemplate) Write(w io.Writer) error {
 
 // finalizeGoSource processes Go source entirely in memory without file I/O
 func finalizeGoSource(path string, content []byte) ([]byte, error) {
-	// Parse the content
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, path, content, parser.ParseComments)
 	if err != nil {

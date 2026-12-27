@@ -36,7 +36,7 @@ func websocketCloseSection(ws *WebSocketData) codegen.Section {
 			Params().
 			Error().
 			BlockFunc(func(group *jen.Group) {
-				addRawWebSocketGroup(group, renderWebSocketCloseBody(ws))
+				appendHTTPRawBlock(group, renderWebSocketCloseBody(ws))
 			})
 		stmt.Line()
 	})
@@ -75,7 +75,7 @@ func buildStreamRequestSection(endpoint *EndpointData) codegen.Section {
 			}).
 			Params(jen.Op("*").Id(endpoint.ServicePkgName).Dot(endpoint.Method.RequestStruct), jen.Error()).
 			BlockFunc(func(group *jen.Group) {
-				addRawWebSocketGroup(group, renderBuildStreamRequestBody(endpoint))
+				appendHTTPRawBlock(group, renderBuildStreamRequestBody(endpoint))
 			})
 		stmt.Line()
 	})

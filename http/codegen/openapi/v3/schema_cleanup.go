@@ -2,10 +2,6 @@ package openapiv3
 
 import "github.com/CaliLuke/loom/http/codegen/openapi"
 
-func cleanupComponentSchemas(paths map[string]*PathItem, schemas map[string]*openapi.Schema, reusable reusableComponents) {
-	collapseSchemaAliases(paths, schemas, reusable)
-}
-
 func collapseSchemaAliases(paths map[string]*PathItem, schemas map[string]*openapi.Schema, reusable reusableComponents) {
 	if len(schemas) == 0 {
 		return

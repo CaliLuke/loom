@@ -152,7 +152,7 @@ func collectOperationSchemaRefs(op *Operation, addRef func(string)) {
 		}
 	}
 	if op.RequestBody != nil && op.RequestBody.Value != nil {
-		collectOperationMediaTypeSchemaRefs(op.RequestBody.Value.Content, addRef)
+		collectMediaTypeSchemaRefs(op.RequestBody.Value.Content, addRef)
 	}
 	for _, response := range op.Responses {
 		if response == nil || response.Value == nil {
@@ -161,10 +161,10 @@ func collectOperationSchemaRefs(op *Operation, addRef func(string)) {
 		for _, header := range response.Value.Headers {
 			if header != nil && header.Value != nil {
 				collectSchemaRefs(header.Value.Schema, addRef)
-				collectOperationMediaTypeSchemaRefs(header.Value.Content, addRef)
+				collectMediaTypeSchemaRefs(header.Value.Content, addRef)
 			}
 		}
-		collectOperationMediaTypeSchemaRefs(response.Value.Content, addRef)
+		collectMediaTypeSchemaRefs(response.Value.Content, addRef)
 	}
 }
 
@@ -216,16 +216,6 @@ func rewriteMediaTypeSchemaRefs(mediaTypes map[string]*MediaType, resolveRef fun
 		}
 		rewriteSchemaRefs(mediaType.Schema, resolveRef)
 		rewriteSchemaRefs(mediaType.ItemSchema, resolveRef)
-	}
-}
-
-func collectOperationMediaTypeSchemaRefs(mediaTypes map[string]*MediaType, addRef func(string)) {
-	for _, mediaType := range mediaTypes {
-		if mediaType == nil {
-			continue
-		}
-		collectSchemaRefs(mediaType.Schema, addRef)
-		collectSchemaRefs(mediaType.ItemSchema, addRef)
 	}
 }
 

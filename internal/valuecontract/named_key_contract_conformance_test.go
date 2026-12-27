@@ -731,12 +731,12 @@ func mergeNumericCodecRows(
 	existing := codecs[name].([]any)
 	byKey := make(map[string]string, len(existing))
 	for _, row := range existing {
-		byKey[numericCodecRowKey(t, name, row)] = exactJSON(t, row)
+		byKey[numericCodecRowKey(t, name, row)] = productionJSON(t, row)
 	}
 	changed := false
 	for _, row := range rows {
 		key := numericCodecRowKey(t, name, row)
-		encoded := exactJSON(t, row)
+		encoded := productionJSON(t, row)
 		if previous, present := byKey[key]; present {
 			require.Equal(t, previous, encoded, "conflicting %s row for %s", name, key)
 			continue
@@ -751,12 +751,12 @@ func mergeNumericCodecRows(
 
 func numericCodecRowKey(t *testing.T, name string, row any) string {
 	t.Helper()
-	raw := referenceDecode[map[string]jsontext.Value](t, jsontext.Value(exactJSON(t, row)))
+	raw := referenceDecode[map[string]jsontext.Value](t, jsontext.Value(productionJSON(t, row)))
 	switch name {
 	case "numberReadings":
 		return referenceDecode[string](t, raw["text"])
 	case "integerReadings", "decimalReadings":
-		return exactJSON(t, raw["format"]) + "|" + referenceDecode[string](t, raw["text"])
+		return productionJSON(t, raw["format"]) + "|" + referenceDecode[string](t, raw["text"])
 	case "decimalSpellings":
 		return numericIdentityKey(t, raw["number"])
 	default:
@@ -767,7 +767,7 @@ func numericCodecRowKey(t *testing.T, name string, row any) string {
 
 func numericIdentityKey(t *testing.T, raw any) string {
 	t.Helper()
-	encoded := jsontext.Value(exactJSON(t, raw))
+	encoded := jsontext.Value(productionJSON(t, raw))
 	identity := referenceDecode[numericIdentityObservation](t, encoded)
 	coefficient, ok := new(big.Int).SetString(string(identity.Value.Coefficient), 10)
 	require.True(t, ok, "invalid exact coefficient %s", identity.Value.Coefficient)
@@ -786,13 +786,6 @@ func absInt64(value int64) int64 {
 		return -value
 	}
 	return value
-}
-
-func exactJSON(t *testing.T, value any) string {
-	t.Helper()
-	encoded, err := json.Marshal(value, json.Deterministic(true))
-	require.NoError(t, err)
-	return string(encoded)
 }
 
 func appendUniqueStrings(values []string, additions ...string) []string {

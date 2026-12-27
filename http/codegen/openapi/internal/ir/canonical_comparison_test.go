@@ -41,7 +41,7 @@ func TestAnalyzerCanonicalRecursiveClaims(t *testing.T) {
 				}
 				return &expr.AttributeExpr{Type: named}
 			}
-			analyzer := NewAnalyzer(expr.NewRandom("canonical-recursion"), false, WithExampleValue(openAPIExampleValueForTest))
+			analyzer := NewAnalyzer(expr.NewRandom("canonical-recursion"), false, WithExampleValue(OpenAPIExampleValue))
 			first := analyzer.AnalyzeSchema(node("first", expr.String))
 			kind := expr.DataType(expr.String)
 			if !same {
@@ -122,7 +122,7 @@ func TestCanonicalComparisonMutualUnfoldings(t *testing.T) {
 			if reverse {
 				start = 1
 			}
-			analyzer := NewAnalyzer(expr.NewRandom("recursive-controls"), false, WithExampleValue(openAPIExampleValueForTest), WithExampleSuppression(func(*expr.AttributeExpr, bool) bool {
+			analyzer := NewAnalyzer(expr.NewRandom("recursive-controls"), false, WithExampleValue(OpenAPIExampleValue), WithExampleSuppression(func(*expr.AttributeExpr, bool) bool {
 				return true
 			}))
 			first := analyzer.AnalyzeSchema(base[start])
@@ -160,7 +160,7 @@ func TestRecursiveOccurrencePoliciesRemainDistinct(t *testing.T) {
 			if reverse {
 				attributes[0], attributes[1] = attributes[1], attributes[0]
 			}
-			analyzer := NewAnalyzer(expr.NewRandom("recursive-controls"), false, WithExampleValue(openAPIExampleValueForTest), WithExampleSuppression(func(*expr.AttributeExpr, bool) bool {
+			analyzer := NewAnalyzer(expr.NewRandom("recursive-controls"), false, WithExampleValue(OpenAPIExampleValue), WithExampleSuppression(func(*expr.AttributeExpr, bool) bool {
 				return true
 			}))
 			schemas := map[bool]*Schema{}

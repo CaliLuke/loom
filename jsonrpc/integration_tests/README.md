@@ -26,6 +26,13 @@ FILTER="^echo_.*" go test -count=1 -v ./...
 
 The `FILTER` environment variable is useful for running a specific group of tests (like all `echo` tests) without typing each full name. It matches the regular expression against the `name` field in your `scenarios.yaml` file.
 
+To run the YAML scenarios against an existing server, set `JSONRPC_TEST_SERVER_URL`
+to its base URL. The runner skips local generation, server startup and CLI builds.
+Each scenario has a 30-second deadline by default. Set `JSONRPC_TEST_TIMEOUT`
+to a Go duration such as `5s` to change it. These variables override the YAML
+fields `settings.base_url` and `settings.timeout`. The runner options
+`WithServerURL` and `WithTimeout` take precedence over both.
+
 By default, the shared temp-module source resolver materializes
 `github.com/CaliLuke/loom` from the current Git commit and canonical remote into
 a temporary checkout before running `loom gen` / `loom example`. This keeps CI
@@ -203,8 +210,7 @@ The execution flow for `go test` is:
 
 3.  **Server Startup**: The generated Loom server is compiled and started on a random, available port. The test runner waits until the server is responsive before proceeding.
 
-4.  **Test Execution**: For each scenario, the framework sends the defined `request` over the specified `transport`. It prioritizes using the **Loom-generated CLI** for this task to ensure tests closely mimic a real client's behavior. When a test requires sending a payload that the standard CLI cannot produce (e.g., a malformed request, an invalid JSON-RPC structure, or specific protocol-level edge cases), it falls back to a **custom JSON-RPC client** that allows for this fine-grained control. The client then asserts that the response from the server exactly matches the `expect` block in the scenario.
-
+4.  **Test execution** sends each HTTP scenario directly, preserving the authored request ID and checking the actual response envelope, including HTTP 400 errors. Dedicated `transport: "cli"` scenarios test the generated CLI result separately. The CLI chooses its own ID, so use `http` for protocol assertions. An external server run skips CLI-only scenarios. Simple WebSocket notifications with `no_response: true` must stay silent until the scenario deadline.
 5.  **Cleanup**: Once all tests are complete, the server is shut down, and the temporary directory with all generated code is removed. To inspect the code, you can prevent this step (see **Debugging**).
 
 ## 🔧 Writing Test Scenarios
