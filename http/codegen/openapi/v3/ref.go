@@ -44,14 +44,11 @@ type (
 		Value map[string]*PathItem
 	}
 
-	// ExampleRef represents an OpenAPI reference to a Example object as defined in
+	// ExampleRef represents an OpenAPI reference to an Example object as defined in
 	// https://github.com/OAI/OpenAPI-Specification/blob/master/versions/3.0.3.md#referenceObject
 	ExampleRef struct {
 		Ref   string
 		Value *Example
-
-		// LinkRef represents an OpenAPI reference to a Link object as defined in
-		// https://github.com/OAI/OpenAPI-Specification/blob/master/versions/3.0.3.md#referenceObject
 	}
 
 	// LinkRef represents an OpenAPI reference to a Link object as defined in
@@ -113,22 +110,22 @@ func (r *MediaTypeRef) UnmarshalJSON(d []byte) error {
 }
 
 func (r *ParameterRef) UnmarshalYAML(u func(any) error) error {
-	return unmarshalYAMLRef(u, &r.Ref, &r.Value)
+	return unmarshalRef(u, &r.Ref, &r.Value)
 }
 func (r *CallbackRef) UnmarshalYAML(u func(any) error) error {
-	return unmarshalYAMLRef(u, &r.Ref, &r.Value)
+	return unmarshalRef(u, &r.Ref, &r.Value)
 }
 func (r *ExampleRef) UnmarshalYAML(u func(any) error) error {
-	return unmarshalYAMLRef(u, &r.Ref, &r.Value)
+	return unmarshalRef(u, &r.Ref, &r.Value)
 }
 func (r *LinkRef) UnmarshalYAML(u func(any) error) error {
-	return unmarshalYAMLRef(u, &r.Ref, &r.Value)
+	return unmarshalRef(u, &r.Ref, &r.Value)
 }
 func (r *SecuritySchemeRef) UnmarshalYAML(u func(any) error) error {
-	return unmarshalYAMLRef(u, &r.Ref, &r.Value)
+	return unmarshalRef(u, &r.Ref, &r.Value)
 }
 func (r *MediaTypeRef) UnmarshalYAML(u func(any) error) error {
-	return unmarshalYAMLRef(u, &r.Ref, &r.Value)
+	return unmarshalRef(u, &r.Ref, &r.Value)
 }
 
 type refs struct {
@@ -142,15 +139,10 @@ func marshalJSONRef(ref string, v any) ([]byte, error) {
 	return json.Marshal(v, json.Deterministic(true))
 }
 
-func unmarshalJSONRef(data []byte, ref *string, v any) error {
-	refs := &refs{}
-	if err := json.Unmarshal(data, refs); err == nil {
-		if len(refs.Ref) > 0 {
-			*ref = refs.Ref
-			return nil
-		}
-	}
-	return json.Unmarshal(data, v)
+func unmarshalJSONRef[V any](data []byte, ref *string, value *V) error {
+	return unmarshalRef(func(dst any) error {
+		return json.Unmarshal(data, dst)
+	}, ref, value)
 }
 
 func marshalYAMLRef(ref string, v any) (any, error) {
@@ -160,13 +152,17 @@ func marshalYAMLRef(ref string, v any) (any, error) {
 	return v, nil
 }
 
-func unmarshalYAMLRef(u func(any) error, ref *string, v any) error {
-	refs := &refs{}
-	if err := u(refs); err == nil {
-		if len(refs.Ref) > 0 {
-			*ref = refs.Ref
-			return nil
+func unmarshalRef[V any](decode func(any) error, ref *string, value *V) error {
+	var header refs
+	if err := decode(&header); err != nil {
+		return err
+	}
+	var inline V
+	if header.Ref == "" {
+		if err := decode(&inline); err != nil {
+			return err
 		}
 	}
-	return u(v)
+	*ref, *value = header.Ref, inline
+	return nil
 }

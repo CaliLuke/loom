@@ -319,3 +319,55 @@ func TestSecurityDSLErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestNamedSessionTransports(t *testing.T) {
+	root := expr.RunDSL(t, func() {
+		JWTSecurity("token")
+		APIKeySecurity("key")
+		SessionAuth("login", func() {
+			BearerTransport("token", "auth")
+			CookieTransport("key", "", func() { CookieName("sid") })
+		})
+		Service("accounts", func() {
+			Method("me", func() {
+				SessionSecurity("login")
+				HTTP(func() { GET("/me") })
+			})
+		})
+	})
+	method := root.Service("accounts").Method("me")
+	sessions := method.EffectiveSessionAuths()
+	require.Len(t, sessions, 1)
+	require.Len(t, sessions[0].Transports, 2)
+	require.Equal(t, "token", sessions[0].Transports[0].Scheme.SchemeName)
+	require.NotNil(t, method.Payload.Find("auth"))
+	require.Equal(t, "key", sessions[0].Transports[1].Scheme.SchemeName)
+	require.Equal(t, "sid", sessions[0].Transports[1].HTTPName)
+	require.Empty(t, sessions[0].Transports[1].FieldName)
+}
+
+func TestRejectedSessionReferences(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		contract func()
+		message  string
+	}{
+		{"unknown scheme", func() { BearerTransport("missing", "auth") }, `security scheme "missing" not found`},
+		{"wrong scheme", func() { BearerTransport("key", "auth") }, "bearer transport must use a JWT or OAuth2"},
+		{"empty cookie", func() { CookieTransport("key", "", func() { CookieName("") }) }, "cookie name cannot be empty"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := expr.RunInvalidDSL(t, func() {
+				APIKeySecurity("key")
+				SessionAuth("login", tc.contract)
+			})
+			require.ErrorContains(t, err, tc.message)
+		})
+	}
+	err := expr.RunInvalidDSL(t, func() {
+		Service("accounts", func() {
+			Method("me", func() { SessionSecurity("missing") })
+		})
+	})
+	require.ErrorContains(t, err, `session auth "missing" not found`)
+}

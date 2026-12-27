@@ -3,7 +3,6 @@ package vet
 import (
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/CaliLuke/loom/eval"
@@ -313,9 +312,10 @@ func analyzeAttributeDescription(path, name string, attribute *expr.AttributeExp
 			),
 		)
 	}
+	one := exactnum.FromInt64(1)
 	normalizedMissing := isNumber(attribute.Type) &&
 		normalizedWordPattern.MatchString(description) &&
-		!hasRange(attribute, 0, 1) &&
+		!hasRange(attribute, exactnum.Number{}, one) &&
 		!attributeSuppressed(attribute, RuleNormalizedRange)
 	if isNumber(attribute.Type) && strings.Contains(description, "1-based") && !hasLowerBound(attribute, 1, isInteger(attribute.Type)) && !attributeSuppressed(attribute, RuleDescriptionMinimum) {
 		appendWarning(report, RuleDescriptionMinimum, path, "description says 1-based but the attribute does not enforce Minimum(1)")
@@ -324,10 +324,10 @@ func analyzeAttributeDescription(path, name string, attribute *expr.AttributeExp
 		appendWarning(report, RuleDescriptionMinimum, path, "description says zero-based but the attribute does not enforce Minimum(0)")
 	}
 	if match := describedRangePattern.FindStringSubmatch(description); isNumber(attribute.Type) && len(match) == 3 && !attributeSuppressed(attribute, RuleDescriptionRange) {
-		minimum, minimumErr := strconv.ParseFloat(match[1], 64)
-		maximum, maximumErr := strconv.ParseFloat(match[2], 64)
+		minimum, minimumErr := exactnum.ParseDSL(match[1])
+		maximum, maximumErr := exactnum.ParseDSL(match[2])
 		if minimumErr == nil && maximumErr == nil && !hasRange(attribute, minimum, maximum) {
-			if !normalizedMissing || minimum != 0 || maximum != 1 {
+			if !normalizedMissing || minimum.Sign() != 0 || maximum.Cmp(one) != 0 {
 				appendWarning(report, RuleDescriptionRange, path, fmt.Sprintf("description says from %s to %s but the attribute does not enforce both bounds", match[1], match[2]))
 			}
 		}
@@ -379,15 +379,9 @@ func attributeSuppressed(attribute *expr.AttributeExpr, rule string) bool {
 	})
 }
 
-func hasLowerBound(attribute *expr.AttributeExpr, minimum float64, integer bool) bool {
-	lower, err := exactnum.FromFloat64(minimum)
-	if err != nil {
-		return false
-	}
-	previous, err := exactnum.FromFloat64(minimum - 1)
-	if err != nil {
-		return false
-	}
+func hasLowerBound(attribute *expr.AttributeExpr, minimum int64, integer bool) bool {
+	lower := exactnum.FromInt64(minimum)
+	previous := exactnum.FromInt64(minimum - 1)
 	return anyAttributeLayer(attribute, func(layer *expr.AttributeExpr) bool {
 		validation := layer.Validation
 		if validation == nil {
@@ -406,15 +400,7 @@ func hasLowerBound(attribute *expr.AttributeExpr, minimum float64, integer bool)
 	})
 }
 
-func hasRange(attribute *expr.AttributeExpr, minimum, maximum float64) bool {
-	lowerBound, err := exactnum.FromFloat64(minimum)
-	if err != nil {
-		return false
-	}
-	upperBound, err := exactnum.FromFloat64(maximum)
-	if err != nil {
-		return false
-	}
+func hasRange(attribute *expr.AttributeExpr, lowerBound, upperBound exactnum.Number) bool {
 	var lower, upper bool
 	anyAttributeLayer(attribute, func(layer *expr.AttributeExpr) bool {
 		validation := layer.Validation

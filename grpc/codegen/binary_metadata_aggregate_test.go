@@ -40,11 +40,11 @@ func TestBinaryMetadataConsumerAgreement(t *testing.T) {
 			} else if placement == "trailer" {
 				fields = e.Response.Trailers
 			}
-			require.Len(t, fields, 4)
+			require.Len(t, fields, 5)
 			for _, field := range fields {
 				want := "x-" + field.AttributeName + "-bin"
-				if field.AttributeName == "text" {
-					want = "x-text"
+				if field.AttributeName == "text" || field.AttributeName == "ratio" {
+					want = "x-" + field.AttributeName
 				}
 				require.Equal(t, want, field.Name)
 				require.Contains(t, renderGRPCMetadataDecode(field, "md", false), `Get("`+want+`")`)
@@ -107,10 +107,11 @@ func binaryMetadataAggregateDSL() {
 		})
 		dsl.Field(4, "items", list)
 		dsl.Field(5, "text", dsl.String)
+		dsl.Field(6, "ratio", dsl.Float32)
 		dsl.Required("body", "raw")
 	})
 	mapping := func() {
-		for _, name := range []string{"raw", "optional", "items", "text"} {
+		for _, name := range []string{"raw", "optional", "items", "text", "ratio"} {
 			dsl.Attribute(name + ":x-" + name)
 		}
 	}

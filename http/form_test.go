@@ -174,16 +174,74 @@ func TestFormValuesRoundTripEmptyNestedMapKey(t *testing.T) {
 }
 
 func TestFormValuesRoundTripRootMap(t *testing.T) {
-	in := map[string]string{"region": "west", "tier": "gold"}
+	in := map[string]string{"": "empty", "region": "west", "region[a]": "north", "region[b]": "south"}
 	values, err := EncodeFormValues(in)
 	require.NoError(t, err)
 	require.Equal(t, "west", values.Get("region"))
-	require.Equal(t, "gold", values.Get("tier"))
+	require.Equal(t, "north", values.Get("region[a]"))
+	require.Equal(t, "south", values.Get("region[b]"))
 
 	var out map[string]string
 	err = DecodeFormValues(values, &out)
 	require.NoError(t, err)
 	require.Equal(t, in, out)
+}
+
+func TestFormMapFields(t *testing.T) {
+	t.Run("named JSON with literal and empty keys", func(t *testing.T) {
+		in := map[string]testFormItem{"": {Sub: "first"}, "[sub]": {Sub: "second"}}
+		values, err := EncodeFormValues(in)
+		require.NoError(t, err)
+		require.Equal(t, url.Values{"": {`{"sub":"first"}`}, "[sub]": {`{"sub":"second"}`}}, values)
+		var out map[string]testFormItem
+		require.NoError(t, DecodeFormValues(values, &out))
+		require.Equal(t, in, out)
+	})
+
+	t.Run("converted keys collide", func(t *testing.T) {
+		out := map[int]string{9: "original"}
+		err := DecodeFormValues(url.Values{"1": {"one"}, "01": {"other"}}, &out)
+		require.ErrorContains(t, err, "duplicate converted keys")
+		require.Equal(t, map[int]string{9: "original"}, out)
+	})
+
+	t.Run("scalar pointers", func(t *testing.T) {
+		zero, n := 0, 23
+		in := map[string]*int{"a[b]": &n, "z": &zero}
+		values, err := EncodeFormValues(in)
+		require.NoError(t, err)
+		require.Equal(t, url.Values{"a[b]": {"23"}, "z": {"0"}}, values)
+		var out map[string]*int
+		require.NoError(t, DecodeFormValues(values, &out))
+		require.Equal(t, in, out)
+
+		repeated := map[string][]*int{"a[b]": {&n, &zero}}
+		values, err = EncodeFormValues(repeated)
+		require.NoError(t, err)
+		require.Equal(t, url.Values{"a[b]": {"23", "0"}}, values)
+		var decoded map[string][]*int
+		require.NoError(t, DecodeFormValues(values, &decoded))
+		require.Equal(t, repeated, decoded)
+	})
+}
+
+func TestFormByteArray(t *testing.T) {
+	in := map[string][2]byte{"token": {0, 255}}
+	values, err := EncodeFormValues(in)
+	require.NoError(t, err)
+	require.Equal(t, "token=%00%FF", values.Encode())
+	slices, err := EncodeFormValues(map[string][]byte{"token": {0, 255}})
+	require.NoError(t, err)
+	require.Equal(t, slices, values)
+	parsed, err := url.ParseQuery(values.Encode())
+	require.NoError(t, err)
+	var out map[string][2]byte
+	require.NoError(t, DecodeFormValues(parsed, &out))
+	require.Equal(t, in, out)
+	for _, invalid := range []string{"x", "xyz"} {
+		require.Error(t, DecodeFormValues(url.Values{"token": {invalid}}, &out))
+		require.Equal(t, in, out)
+	}
 }
 
 func TestSetFormRequest(t *testing.T) {
@@ -226,37 +284,6 @@ func TestParseFormWithLimit(t *testing.T) {
 		request := httptest.NewRequest(http.MethodPost, "/", nil)
 		require.Error(t, ParseFormWithLimit(request, 0))
 	})
-}
-
-func TestParseFormChildKey(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name      string
-		prefix    string
-		key       string
-		child     string
-		remainder string
-		ok        bool
-	}{
-		{name: "root scalar", key: "client_id", child: "client_id", ok: true},
-		{name: "root nested", key: "grant[type]", child: "grant", remainder: "[type]", ok: true},
-		{name: "prefixed scalar", prefix: "grant", key: "grant[type]", child: "type", ok: true},
-		{name: "prefixed nested", prefix: "grant", key: "grant[value][id]", child: "value", remainder: "[id]", ok: true},
-		{name: "wrong prefix", prefix: "grant", key: "other[type]", ok: false},
-		{name: "missing closing bracket", prefix: "grant", key: "grant[type", ok: false},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			child, remainder, ok := parseFormChildKey(tc.prefix, tc.key)
-			require.Equal(t, tc.ok, ok)
-			require.Equal(t, tc.child, child)
-			require.Equal(t, tc.remainder, remainder)
-		})
-	}
 }
 
 func BenchmarkEncodeFormValues(b *testing.B) {

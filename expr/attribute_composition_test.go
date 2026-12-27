@@ -525,3 +525,45 @@ func TestExtendCompositionCoalescesEquivalentDefaults(t *testing.T) {
 	require.True(t, present)
 	require.EqualValues(t, 1, value)
 }
+
+func TestExtendMapConstraints(t *testing.T) {
+	var base, derived expr.UserType
+	expr.RunDSL(t, func() {
+		base = Type("Base", func() {
+			Attribute("scores", MapOf(Int, Int, func() {
+				Key(func() { Minimum(1) })
+				Elem(func() { Maximum(100) })
+			}))
+		})
+		derived = Type("Derived", func() {
+			Extend(base)
+			Attribute("scores", MapOf(Int, Int, func() {
+				Key(func() { Maximum(5) })
+				Elem(func() { Minimum(0) })
+			}))
+		})
+		Service("games", func() {
+			Method("create", func() { Payload(derived) })
+			Method("lookup", func() { Result(base) })
+		})
+	})
+	original := expr.AsMap(base.Attribute().Find("scores").Type)
+	refined := expr.AsMap(derived.Attribute().Find("scores").Type)
+	for _, tc := range []struct {
+		name     string
+		field    *expr.AttributeExpr
+		min, max string
+	}{
+		{"key", refined.KeyType, "1", "5"},
+		{"value", refined.ElemType, "0", "100"},
+	} {
+		c, err := expr.EffectiveConstraintsFor(tc.field)
+		require.NoError(t, err)
+		require.True(t, c.LowerBound().Present, tc.name)
+		require.True(t, c.UpperBound().Present, tc.name)
+		require.Equal(t, tc.min, c.LowerBound().Value.String(), tc.name)
+		require.Equal(t, tc.max, c.UpperBound().Value.String(), tc.name)
+	}
+	require.Nil(t, original.KeyType.Validation.Maximum)
+	require.Nil(t, original.ElemType.Validation.Minimum)
+}

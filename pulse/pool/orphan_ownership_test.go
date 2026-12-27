@@ -1,6 +1,7 @@
 package pool
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -71,4 +72,38 @@ func TestRequeueChecksCurrentOwnershipAndPayload(t *testing.T) {
 			require.Zero(t, countStartEvents(t, entries)[job.Key], "a stop delivery must not recreate a start")
 		})
 	}
+}
+
+func TestCleanupRecoversUnindexedOwnerAfterLockExpiry(t *testing.T) {
+	ctx := t.Context()
+	rdb := startTestRedis(t)
+	n := sinklessNode(t, rdb, "unindexed-owner", WithWorkerTTL(time.Hour))
+	w := ownershipWorker(t, n, "w1")
+	job := &Job{Key: "k", Payload: []byte("payload"), CreatedAt: time.Now(), NodeID: n.ID}
+	require.NoError(t, startIdentifiedJob(ctx, w, job))
+	_, err := n.jobMap.Delete(ctx, w.ID)
+	require.NoError(t, err)
+	_, err = n.workerMap.Delete(ctx, w.ID)
+	require.NoError(t, err)
+	_, err = n.workerKeepAliveMap.SetAndWait(ctx, w.ID, "1")
+	require.NoError(t, err)
+	require.Eventually(t, func() bool { return n.jobMap.Len() == 0 && n.workerMap.Len() == 0 }, time.Second, time.Millisecond)
+	_, err = n.workerCleanupMap.SetAndWait(ctx, w.ID, strconv.FormatInt(time.Now().UnixNano(), 10))
+	require.NoError(t, err)
+	n.cleanupInactiveWorkers(ctx)
+	owner, err := rdb.HGet(ctx, n.ownersKey(), job.Key).Result()
+	require.NoError(t, err)
+	require.Equal(t, w.ID+":"+strconv.FormatUint(job.Epoch, 10), owner)
+	require.Zero(t, rdb.XLen(ctx, n.poolStream.Key()).Val())
+
+	_, err = n.workerCleanupMap.SetAndWait(ctx, w.ID, "1")
+	require.NoError(t, err)
+	n.cleanupInactiveWorkers(ctx)
+	n.cleanupInactiveWorkers(ctx)
+	owned, err := rdb.HExists(ctx, n.ownersKey(), job.Key).Result()
+	require.NoError(t, err)
+	require.False(t, owned)
+	events, err := rdb.XRange(ctx, n.poolStream.Key(), "-", "+").Result()
+	require.NoError(t, err)
+	require.Len(t, events, 1)
 }

@@ -5,7 +5,6 @@ import (
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type (
@@ -29,9 +28,4 @@ func NewTraceHarness(tb testing.TB) *TraceHarness {
 		}
 	})
 	return &TraceHarness{Provider: provider, Recorder: recorder}
-}
-
-// TracerProvider returns the configured trace provider.
-func (h *TraceHarness) TracerProvider() trace.TracerProvider {
-	return h.Provider
 }

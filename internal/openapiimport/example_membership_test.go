@@ -51,6 +51,29 @@ func TestExampleMembershipFinalGraph(t *testing.T) {
 	}
 	for _, tc := range []exampleMembershipCase{
 		{
+			name:     "int64 enum above exact float precision",
+			media:    `{"schema":{"type":"integer","format":"int64","enum":[1,9007199254740992]},"examples":{"below":{"value":9007199254740991},"member":{"value":1},"above":{"value":9007199254740993}}}`,
+			rejected: []Diagnostic{incompatible(named("above")), incompatible(named("below"))},
+			kept:     []any{1},
+		},
+		{
+			name: "YAML adjacent negative integers",
+			source: `openapi: 3.1.1
+info: {title: Membership, version: "1"}
+paths:
+  /value:
+    get:
+      operationId: value
+      responses:
+        "200":
+          description: value
+          content:
+            application/json:
+              schema: {type: integer, format: int64, enum: [-9007199254740992]}
+              example: -9007199254740993`,
+			rejected: []Diagnostic{incompatible(membershipMediaPath + "/example")},
+		},
+		{
 			name:       "media reference local invalid",
 			media:      `{"schema":{"$ref":"#/components/schemas/Base","minLength":5},"example":"x"}`,
 			components: base,
@@ -385,6 +408,8 @@ func TestExampleMembershipMatcher(t *testing.T) {
 		{name: "plain reference to nonnullable target null", schema: ref("Short"), value: nil, want: false},
 		{name: "nullable wrapper over nonnullable target null", schema: &Schema{Ref: "#/components/schemas/Short", Nullable: true}, value: nil, want: true},
 		{name: "nullable wrapper still conjoins non-null", schema: &Schema{Ref: "#/components/schemas/Short", Nullable: true}, value: "abcd", want: false},
+		{name: "same integer across signedness", schema: &Schema{Type: "integer", Enum: []any{int64(9007199254740993)}}, value: uint64(9007199254740993), want: true},
+		{name: "adjacent unsigned integer", schema: &Schema{Type: "integer", Enum: []any{int64(9007199254740993)}}, value: uint64(9007199254740992), want: false},
 		{name: "nullable enum null", schema: &Schema{Type: "string", Nullable: true, Enum: []any{"a"}}, value: nil, want: true},
 		{name: "enum excludes null", schema: &Schema{Type: "string", Enum: []any{"a"}}, value: nil, want: false},
 		{name: "reference enum excludes null", schema: &Schema{Ref: "#/components/schemas/NullableShort", Enum: []any{"a"}}, value: nil, want: false},

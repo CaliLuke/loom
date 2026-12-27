@@ -70,6 +70,41 @@ func TestGenerateMergesSamePathFiles(t *testing.T) {
 	}
 }
 
+func TestMergeTextSections(t *testing.T) {
+	header := func(name string, paths ...string) codegen.Section {
+		imports := make([]*codegen.ImportSpec, len(paths))
+		for i, path := range paths {
+			imports[i] = codegen.SimpleImport(path)
+		}
+		return &codegen.SectionTemplate{Name: name, Source: "{{range .Imports}}{{.Path}};{{end}}", Data: map[string]any{"Imports": imports}}
+	}
+	raw := codegen.NewRawSection
+	for _, tc := range []struct {
+		name          string
+		first, second []codegen.Section
+		want          string
+	}{
+		{"empty first file", nil, []codegen.Section{raw("second", "B")}, "B"},
+		{"ordered unique sections", []codegen.Section{raw("first", "A")}, []codegen.Section{raw("second", "B"), raw("first", "duplicate"), raw("third", "C")}, "ABC"},
+		{"distinct templates", []codegen.Section{header("alpha", "fmt")}, []codegen.Section{header("beta", "time")}, "fmt;time;"},
+		{"plugin header", []codegen.Section{header("imports", "fmt"), raw("first", "A")}, []codegen.Section{header("imports", "fmt", "time"), raw("second", "B")}, "fmt;time;AB"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			plan, err := planArtifacts(dir, "gen", "example.com/one/design", "", []*codegen.File{
+				{Path: "shared.txt", Sections: tc.first},
+				{Path: "shared.txt", Sections: tc.second},
+			}, false)
+			require.NoError(t, err)
+			_, err = plan.render(dir, 1, false)
+			require.NoError(t, err)
+			data, err := os.ReadFile(filepath.Join(dir, "shared.txt"))
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(data))
+		})
+	}
+}
+
 func TestGenerateManifestFingerprintsDesignBeforeGeneratorsMutateIt(t *testing.T) {
 	originalServices := expr.Root.Services
 	t.Cleanup(func() {

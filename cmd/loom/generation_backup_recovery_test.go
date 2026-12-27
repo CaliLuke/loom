@@ -109,30 +109,41 @@ func TestGenerationRecoveryNormalCompletion(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(root, "gen", "value.txt"), []byte(value), 0600))
 				require.NoError(t, os.WriteFile(filepath.Join(root, "owned.txt"), []byte(value), 0600))
 			}
-			outputs := []codegen.Artifact{{Path: filepath.Join(tx.stage, "gen", "value.txt")}, {Path: filepath.Join(tx.stage, "owned.txt")}}
+			outputs := []codegen.Artifact{
+				{Path: filepath.Join(tx.stage, "gen", "value.txt")},
+				{Path: filepath.Join(tx.stage, "owned.txt")},
+				{Path: filepath.Join(tx.stage, "new.txt")},
+				{Path: filepath.Join(tx.stage, "skip.txt"), SkipExist: true},
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(tx.stage, "new.txt"), []byte("new"), 0600))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "skip.txt"), []byte("user"), 0600))
+			require.NoError(t, os.WriteFile(filepath.Join(tx.stage, "skip.txt"), []byte("candidate"), 0600))
 			if fail {
-				staged := filepath.Join(tx.stage, "fail.txt")
+				if runtime.GOOS == "windows" {
+					t.Skip("requires directory symlinks")
+				}
+				// The final candidate is prepared under the old gen tree via
+				// an alias. Swapping gen hides it until rollback restores gen.
+				require.NoError(t, os.Symlink("gen", filepath.Join(dir, "alias")))
+				require.NoError(t, os.Mkdir(filepath.Join(tx.stage, "alias"), 0700))
+				staged := filepath.Join(tx.stage, "alias", "fail.txt")
 				require.NoError(t, os.WriteFile(staged, []byte("prepared bytes"), 0600))
 				outputs = append(outputs, codegen.Artifact{Path: staged})
-				external, prepareErr := tx.prepareExternalOutputs(outputs)
-				require.NoError(t, prepareErr)
-				require.Len(t, external, 2)
-				installRecoveryTree(t, tx)
-				require.NoError(t, os.Remove(external[1].staged))
-				err = tx.installExternalOutputs(external)
-				require.ErrorContains(t, err, "replace generated output")
-				require.True(t, external[0].installed, "failure must follow the first external installation")
-				require.NoError(t, tx.rollbackInstalledOutputs(external, filepath.Join(dir, "gen")))
-			} else {
-				_, err = tx.commit(outputs)
 			}
+			_, err = tx.commit(outputs)
 			expected := "generated"
 			if fail {
-				require.Error(t, err)
+				require.ErrorContains(t, err, "replace generated output")
+				require.ErrorContains(t, err, "fail.txt")
+				require.NoFileExists(t, filepath.Join(dir, "new.txt"))
 				expected = "original"
 			} else {
 				require.NoError(t, err)
+				require.FileExists(t, filepath.Join(dir, "new.txt"))
 			}
+			skipped, err := os.ReadFile(filepath.Join(dir, "skip.txt"))
+			require.NoError(t, err)
+			require.Equal(t, "user", string(skipped))
 			require.NoError(t, tx.cleanup())
 			require.NoError(t, tx.cleanup())
 			for _, file := range []string{"owned.txt", "gen/value.txt"} {

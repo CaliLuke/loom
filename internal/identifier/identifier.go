@@ -4,7 +4,6 @@ package identifier
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -22,25 +21,10 @@ func Base64(reader io.Reader, size int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// Hex reads size bytes from reader and returns their lowercase hexadecimal encoding.
-func Hex(reader io.Reader, size int) (string, error) {
-	b, err := read(reader, size)
-	if err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
-}
-
 // MustBase64 returns an identifier made from operating-system entropy.
 // It panics if the operating system cannot provide all required bytes.
 func MustBase64(size int) string {
-	return must(rand.Reader, size, Base64)
-}
-
-// MustHex returns an identifier made from operating-system entropy.
-// It panics if the operating system cannot provide all required bytes.
-func MustHex(size int) string {
-	return must(rand.Reader, size, Hex)
+	return mustBase64(rand.Reader, size)
 }
 
 func read(reader io.Reader, size int) ([]byte, error) {
@@ -51,8 +35,8 @@ func read(reader io.Reader, size int) ([]byte, error) {
 	return b, nil
 }
 
-func must(reader io.Reader, size int, generate func(io.Reader, int) (string, error)) string {
-	id, err := generate(reader, size)
+func mustBase64(reader io.Reader, size int) string {
+	id, err := Base64(reader, size)
 	if err != nil {
 		panic(fmt.Errorf("generate identifier: %w", err))
 	}

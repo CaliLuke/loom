@@ -9,8 +9,11 @@ import (
 	stdhttp "net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/require"
+
+	loom "github.com/CaliLuke/loom/pkg"
 )
 
 func TestMediaContractFactories(t *testing.T) {
@@ -52,50 +55,111 @@ func TestMediaContractFactories(t *testing.T) {
 	}
 }
 
-func TestMediaContractBuiltinCodecs(t *testing.T) {
-	contracts := []string{"application/json", "text/plain", "application/octet-stream"}
+func TestSelectRequestMediaTypeWithoutContentType(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		index  int
-		value  any
-		target func() any
+		name     string
+		body     io.ReadCloser
+		optional bool
+		readErr  error
 	}{
-		{"json", 0, 42, func() any {
-			return new(int)
-		}},
-		{"text", 1, "hello", func() any {
-			return new(string)
-		}},
-		{"binary", 2, []byte{0, 255}, func() any {
-			return new([]byte)
-		}},
+		{"absent", nil, true, io.EOF},
+		{"empty", stdhttp.NoBody, true, io.EOF},
+		{"read failure", io.NopCloser(iotest.ErrReader(io.ErrClosedPipe)), true, io.ErrClosedPipe},
+		{"nonempty", io.NopCloser(bytes.NewBufferString("x")), true, nil},
+		{"required", stdhttp.NoBody, false, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			request := httptest.NewRequest("POST", "/", nil)
-			require.NoError(t, EncodeMediaRequest(request, tc.index, contracts, tc.value, nil, RequestEncoder))
-			data, err := io.ReadAll(request.Body)
-			require.NoError(t, err)
-			incoming := httptest.NewRequest("POST", "/", bytes.NewReader(data))
-			incoming.Header.Set("Content-Type", request.Header.Get("Content-Type"))
-			target := tc.target()
-			require.NoError(t, DecodeMediaRequest(incoming, target, false, nil, RequestDecoder))
-			writer := httptest.NewRecorder()
-			encoder, err := MediaResponseEncoder(context.Background(), writer, tc.index, contracts, tc.value, nil, ResponseEncoder)
-			require.NoError(t, err)
-			writer.WriteHeader(201)
-			require.NoError(t, encoder.Encode(nil))
-			response := writer.Result()
-			target = tc.target()
-			require.NoError(t, DecodeMediaResponse(response, target, false, nil, ResponseDecoder))
-			switch got := target.(type) {
-			case *int:
-				require.Equal(t, tc.value, *got)
-			case *string:
-				require.Equal(t, tc.value, *got)
-			case *[]byte:
-				require.Equal(t, tc.value, *got)
+			request.Body = tc.body
+			index, err := SelectRequestMediaType(request, []string{"text/plain"}, tc.optional)
+			require.Equal(t, -1, index)
+			if tc.readErr != nil {
+				require.ErrorIs(t, err, tc.readErr)
+				return
 			}
+			var serviceErr *loom.ServiceError
+			require.ErrorAs(t, err, &serviceErr)
+			require.Equal(t, loom.UnsupportedMediaType, serviceErr.Name)
 		})
+	}
+}
+
+func TestMediaContractBuiltinCodecs(t *testing.T) {
+	contracts := []string{"application/json", "text/plain", "application/octet-stream", "application/x-www-form-urlencoded", "multipart/form-data"}
+	fields := map[string]string{"x[a]": "a+b", "x[b]": "v"}
+	testMediaRoundTrip(t, contracts, 0, 42)
+	testMediaRoundTrip(t, contracts, 1, "hello")
+	testMediaRoundTrip(t, contracts, 2, []byte{0, 255})
+	testMediaRoundTrip(t, contracts, 3, fields)
+	testMediaRoundTrip(t, contracts, 4, fields)
+}
+
+func testMediaRoundTrip[T any](t *testing.T, contracts []string, index int, value T) {
+	t.Run(contracts[index], func(t *testing.T) {
+		request := httptest.NewRequest("POST", "/", nil)
+		require.NoError(t, EncodeMediaRequest(request, index, contracts, value, nil, RequestEncoder))
+		data, err := io.ReadAll(request.Body)
+		require.NoError(t, err)
+		incoming := httptest.NewRequest("POST", "/", bytes.NewReader(data))
+		incoming.Header.Set("Content-Type", request.Header.Get("Content-Type"))
+		selected, err := SelectRequestMediaType(incoming, contracts, true)
+		require.NoError(t, err)
+		require.Equal(t, index, selected)
+		var requestValue T
+		require.NoError(t, DecodeMediaRequest(incoming, &requestValue, false, nil, RequestDecoder))
+		require.Equal(t, value, requestValue)
+
+		writer := httptest.NewRecorder()
+		encoder, err := MediaResponseEncoder(context.Background(), writer, index, contracts, value, nil, ResponseEncoder)
+		require.NoError(t, err)
+		writer.WriteHeader(201)
+		require.NoError(t, encoder.Encode(nil))
+		response := writer.Result()
+		var responseValue T
+		require.NoError(t, DecodeMediaResponse(response, &responseValue, false, nil, ResponseDecoder))
+		require.Equal(t, value, responseValue)
+	})
+}
+
+func TestMediaMultipartFileAndTextWithSameName(t *testing.T) {
+	file := MultipartPart{Name: "x", Filename: "x.txt", Data: []byte("file")}
+	field := MultipartPart{Name: "x", Data: []byte("text")}
+	for _, parts := range [][]MultipartPart{{file, field}, {field, file}} {
+		form := &MultipartForm{Parts: parts}
+		request := httptest.NewRequest("POST", "/", nil)
+		request = request.WithContext(WithMediaMultipartCodec(request.Context(), MediaMultipartCodec{
+			Encode: func() (*MultipartForm, error) { return form, nil },
+		}))
+		require.NoError(t, EncodeMediaRequest(request, 0, []string{"multipart/form-data"}, nil, nil, RequestEncoder))
+		var target map[string]string
+		err := DecodeMediaRequest(request, &target, false, nil, RequestDecoder)
+		require.ErrorContains(t, err, "duplicate multipart field x")
+		require.Nil(t, target)
+
+		var decoded *MultipartForm
+		request = request.WithContext(WithMediaMultipartCodec(request.Context(), MediaMultipartCodec{
+			Decode: func(got *MultipartForm) error {
+				decoded = got
+				return nil
+			},
+		}))
+		request.Body, err = request.GetBody()
+		require.NoError(t, err)
+		require.NoError(t, DecodeMediaRequest(request, nil, false, nil, RequestDecoder))
+		require.Equal(t, form, decoded)
+
+		decoded = nil
+		request.Body, err = request.GetBody()
+		require.NoError(t, err)
+		policy, err := NewRequestBodyPolicy(request.ContentLength - 1)
+		require.NoError(t, err)
+		policy.Handler(stdhttp.HandlerFunc(func(_ stdhttp.ResponseWriter, r *stdhttp.Request) {
+			err := DecodeMediaRequest(r, nil, false, nil, RequestDecoder)
+			var serviceErr *loom.ServiceError
+			require.ErrorAs(t, err, &serviceErr)
+			require.Equal(t, loom.RequestBodyTooLarge, serviceErr.Name)
+		})).ServeHTTP(httptest.NewRecorder(), request)
+		require.Nil(t, decoded)
 	}
 }
 

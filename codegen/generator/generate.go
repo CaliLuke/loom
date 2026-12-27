@@ -376,10 +376,8 @@ func emitWarnings(files []*codegen.File) error {
 }
 
 // mergeFilesByPath coalesces files that share the same output path by
-// concatenating their non-header sections and merging header imports. This
-// prevents later renders from truncating earlier content when multiple
-// services contribute sections to the same file (e.g., shared user types with
-// union value methods).
+// merging Go declarations or keeping the first occurrence of each named
+// text section in contribution order.
 func mergeFilesByPath(files []*codegen.File) []*codegen.File {
 	if len(files) == 1 && files[0] != nil {
 		return files
@@ -436,7 +434,6 @@ func mergeFileByPath(byPath map[string]*codegen.File, namesByPath map[string]map
 		return true
 	}
 	mergeHeaderSections(existingSections, incomingSections)
-	initSectionNames(namesByPath, f.Path, existingSections)
 	existing.SetSections(appendUniqueSections(existingSections, incomingSections, namesByPath[f.Path]))
 	existing.Warnings = append(existing.Warnings, f.Warnings...)
 	if existing.FinalizeFunc == nil && f.FinalizeFunc != nil {
@@ -445,28 +442,18 @@ func mergeFileByPath(byPath map[string]*codegen.File, namesByPath map[string]map
 	return true
 }
 
-func mergeHeaderSections(existingSections, incomingSections []codegen.Section) {
-	if len(existingSections) == 0 || len(incomingSections) == 0 {
-		return
-	}
-	mergeHeaderImports(sectionTemplate(existingSections[0]), sectionTemplate(incomingSections[0]))
-}
-
-func initSectionNames(namesByPath map[string]map[string]struct{}, path string, sections []codegen.Section) {
-	if namesByPath[path] != nil {
-		return
-	}
-	namesByPath[path] = make(map[string]struct{}, len(sections))
+func recordFileByPath(byPath map[string]*codegen.File, namesByPath map[string]map[string]struct{}, f *codegen.File) {
+	byPath[f.Path] = f
+	sections := f.AllSections()
+	names := make(map[string]struct{}, len(sections))
 	for _, section := range sections {
-		namesByPath[path][section.SectionName()] = struct{}{}
+		names[section.SectionName()] = struct{}{}
 	}
+	namesByPath[f.Path] = names
 }
 
 func appendUniqueSections(existingSections, incomingSections []codegen.Section, seen map[string]struct{}) []codegen.Section {
-	for i, section := range incomingSections {
-		if i == 0 {
-			continue
-		}
+	for _, section := range incomingSections {
 		if _, ok := seen[section.SectionName()]; ok {
 			continue
 		}
@@ -476,23 +463,14 @@ func appendUniqueSections(existingSections, incomingSections []codegen.Section, 
 	return existingSections
 }
 
-func recordFileByPath(byPath map[string]*codegen.File, namesByPath map[string]map[string]struct{}, f *codegen.File) {
-	byPath[f.Path] = f
-	initSectionNames(namesByPath, f.Path, f.AllSections())
-}
-
-func sectionTemplate(section codegen.Section) *codegen.SectionTemplate {
-	if section == nil {
-		return nil
+// Plugin templates can carry imports in the first section. Only merge those
+// imports when that section will be deduplicated by name.
+func mergeHeaderSections(existing, incoming []codegen.Section) {
+	if len(existing) == 0 || len(incoming) == 0 || existing[0].SectionName() != incoming[0].SectionName() {
+		return
 	}
-	template, _ := section.(*codegen.SectionTemplate)
-	return template
-}
-
-// mergeHeaderImports merges the import specs from src header into dst header,
-// deduplicating by (Name, Path). If either section is not a header produced by
-// codegen.Header, this function is a no-op.
-func mergeHeaderImports(dst, src *codegen.SectionTemplate) {
+	dst, _ := existing[0].(*codegen.SectionTemplate)
+	src, _ := incoming[0].(*codegen.SectionTemplate)
 	if dst == nil || src == nil {
 		return
 	}

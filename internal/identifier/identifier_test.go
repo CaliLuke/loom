@@ -15,12 +15,6 @@ func TestBase64(t *testing.T) {
 	require.Equal(t, "YWJjZGVm", id)
 }
 
-func TestHex(t *testing.T) {
-	id, err := Hex(strings.NewReader("abcdefgh"), 8)
-	require.NoError(t, err)
-	require.Equal(t, "6162636465666768", id)
-}
-
 func TestEntropyFailure(t *testing.T) {
 	sentinel := errors.New("entropy unavailable")
 	tests := []struct {
@@ -50,7 +44,7 @@ func TestEntropyFailure(t *testing.T) {
 func TestMustPanicsOnEntropyFailure(t *testing.T) {
 	sentinel := errors.New("entropy unavailable")
 	require.PanicsWithError(t, "generate identifier: loom identifier entropy failure: entropy unavailable", func() {
-		must(failingReader{err: sentinel}, 6, Base64)
+		mustBase64(failingReader{err: sentinel}, 6)
 	})
 }
 

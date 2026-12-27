@@ -298,17 +298,8 @@ func AddNode(
 		return nil, fmt.Errorf("AddNode: failed to create node event reader for stream %q: %w", nodeStreamName(poolName, nodeID), err)
 	}
 
-	construction.own("close node reader", func(context.Context) error {
-		nodeReader.Close()
-		return nil
-	})
-
 	runtimeBase := log.WithContext(context.WithoutCancel(ctx), ctx)
 	runtimeCtx, runtimeCancel := context.WithCancel(runtimeBase)
-	construction.own("cancel node runtime", func(context.Context) error {
-		runtimeCancel()
-		return nil
-	})
 	p := &Node{
 		ID:                 nodeID,
 		PoolName:           poolName,

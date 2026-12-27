@@ -10,8 +10,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	svc "example.com/binaryaggregate/gen/binary"
 	client "example.com/binaryaggregate/gen/grpc/binary/client"
@@ -31,7 +33,7 @@ type (
 func TestBinaryAggregateValues(t *testing.T) {
 	for _, supplied := range []string{"absent", "empty", "value"} {
 		t.Run(supplied, func(t *testing.T) {
-			values := metadata.Pairs("x-raw-bin", string([]byte{0, 255, 1}), "x-items-bin", "a\n", "x-items-bin", "", "x-text", "hello")
+			values := metadata.Pairs("x-raw-bin", string([]byte{0, 255, 1}), "x-items-bin", "a\n", "x-items-bin", "", "x-text", "hello", "x-ratio", "0.125")
 			want := "default"
 			if supplied != "absent" {
 				want = ""
@@ -55,6 +57,7 @@ func TestBinaryAggregateValues(t *testing.T) {
 						require.Equal(t, []byte("a\n"), result.GetItems().GetField()[0])
 						require.Empty(t, result.GetItems().GetField()[1])
 						require.Equal(t, "hello", result.GetText())
+						require.Equal(t, float32(0.125), result.GetRatio())
 						return
 					}
 					conn := connection(t, peer{values: values})
@@ -71,10 +74,21 @@ func TestBinaryAggregateValues(t *testing.T) {
 					require.Equal(t, svc.RawList{svc.Raw("a\n"), svc.Raw{}}, result.Items)
 					require.NotNil(t, result.Text)
 					require.Equal(t, "hello", *result.Text)
+					require.NotNil(t, result.Ratio)
+					require.Equal(t, float32(0.125), *result.Ratio)
 				})
 			}
 		})
 	}
+}
+
+func TestRejectMalformedNumericMetadata(t *testing.T) {
+	conn := connection(t, server.New(svc.NewEndpoints(implementation{}), nil))
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	values := metadata.Pairs("x-raw-bin", "data", "x-ratio", "bad-float")
+	_, err := pb.NewBinaryClient(conn).Request(metadata.NewOutgoingContext(ctx, values), &pb.RequestRequest{Body: new("body")})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }
 
 func (implementation) Request(ctx context.Context, value *svc.Value) (*svc.Value, error) {

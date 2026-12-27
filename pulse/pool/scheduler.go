@@ -172,13 +172,13 @@ func (sched *scheduler) scheduleJobs(ctx context.Context, ticker *Ticker, produc
 		if err != nil {
 			if errors.Is(err, ErrScheduleStop) {
 				if err := sched.jobMap.Reset(ctx); err != nil {
-					sched.logger.Error(err, "failed to reset job map", "scheduler", sched.name)
+					sched.logger.Error(fmt.Errorf("failed to reset job map: %w", err), "scheduler", sched.name)
 					continue
 				}
 				sched.stopScheduleGlobally()
 				return
 			}
-			sched.logger.Error(err, "failed to compute schedule", "scheduler", sched.name)
+			sched.logger.Error(fmt.Errorf("failed to compute schedule: %w", err), "scheduler", sched.name)
 			continue
 		}
 		sched.logger.Info("scheduling jobs", "scheduler", sched.name, "start", len(plan.Start), "stop", len(plan.Stop), "stopAll", plan.StopAll)

@@ -5,7 +5,6 @@ import (
 	"sync"
 	"testing"
 
-	"go.opentelemetry.io/otel/log"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 )
 
@@ -39,11 +38,6 @@ func NewLogHarness(tb testing.TB) *LogHarness {
 		}
 	})
 	return &LogHarness{Provider: provider, Exporter: exporter}
-}
-
-// LoggerProvider returns the configured logger provider.
-func (h *LogHarness) LoggerProvider() log.LoggerProvider {
-	return h.Provider
 }
 
 // Export captures exported records.

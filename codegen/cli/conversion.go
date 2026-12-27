@@ -3,14 +3,13 @@ package cli
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"reflect"
-	"strconv"
 	"strings"
 
 	"github.com/dave/jennifer/jen"
 
 	"github.com/CaliLuke/loom/codegen"
 	"github.com/CaliLuke/loom/expr"
+	"github.com/CaliLuke/loom/internal/jsonkey"
 )
 
 var (
@@ -157,59 +156,19 @@ func IsJSONFlagType(typeName string) bool {
 	return flagType(typeName) == "JSON"
 }
 
-// jsonExample generates a json example
+// jsonExample uses the same map key encoding as JSON flag defaults.
 func jsonExample(v any) string {
-	// In JSON, keys must be a string. But Loom allows map keys to be anything.
-	r := reflect.ValueOf(v)
-	if r.Kind() == reflect.Map {
-		keys := r.MapKeys()
-		if len(keys) == 0 {
-			b, err := json.Marshal(
-				v,
-				json.Deterministic(true),
-				jsontext.WithIndentPrefix("   "),
-				jsontext.WithIndent("   "),
-			)
-			if err == nil {
-				return string(b)
-			}
-			return "{}"
-		}
-		if keys[0].Kind() != reflect.String {
-			a := make(map[string]any, len(keys))
-			var kstr string
-			for _, k := range keys {
-				switch t := k.Interface().(type) {
-				case bool:
-					kstr = strconv.FormatBool(t)
-				case int32:
-					kstr = strconv.FormatInt(int64(t), 10)
-				case int64:
-					kstr = strconv.FormatInt(t, 10)
-				case int:
-					kstr = strconv.Itoa(t)
-				case float32:
-					kstr = strconv.FormatFloat(float64(t), 'f', -1, 32)
-				case float64:
-					kstr = strconv.FormatFloat(t, 'f', -1, 64)
-				default:
-					kstr = k.String()
-				}
-				a[kstr] = r.MapIndex(k).Interface()
-			}
-			v = a
-		}
-	}
 	b, err := json.Marshal(
 		v,
 		json.Deterministic(true),
+		jsonkey.BooleanKeys,
 		jsontext.WithIndentPrefix("   "),
 		jsontext.WithIndent("   "),
 	)
-	ex := "?"
-	if err == nil {
-		ex = string(b)
+	if err != nil {
+		return "?"
 	}
+	ex := string(b)
 	if strings.Contains(ex, "\n") {
 		ex = "'" + strings.ReplaceAll(ex, "'", "\\'") + "'"
 	}

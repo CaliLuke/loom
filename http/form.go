@@ -46,6 +46,7 @@ func FormChildKey(prefix, name string) string {
 }
 
 // EncodeFormValues encodes v as application/x-www-form-urlencoded values.
+// A root map uses its keys as literal form field names, including brackets.
 func EncodeFormValues(v any) (url.Values, error) {
 	values := url.Values{}
 	if _, err := EncodeFormValue(values, "", v); err != nil {
@@ -64,7 +65,7 @@ func EncodeFormValue(values url.Values, prefix string, v any) (bool, error) {
 }
 
 // DecodeFormValues decodes application/x-www-form-urlencoded values into
-// target.
+// target. Distinct form names must remain distinct after map key conversion.
 func DecodeFormValues(values url.Values, target any) error {
 	_, err := DecodeFormValue(values, "", target)
 	return err
@@ -137,7 +138,7 @@ func encodeFormValue(values url.Values, prefix string, v reflect.Value, named bo
 	case reflect.Struct:
 		return encodeStructFields(values, prefix, normalized)
 	case reflect.Map:
-		return encodeMapEntries(values, prefix, normalized)
+		return encodeMapEntries(values, normalized)
 	case reflect.Slice, reflect.Array:
 		return encodeSequenceValue(values, prefix, normalized, named)
 	default:
@@ -146,9 +147,6 @@ func encodeFormValue(values url.Values, prefix string, v reflect.Value, named bo
 }
 
 func decodeFormValue(values url.Values, prefix string, target reflect.Value, named bool) (bool, error) {
-	if target.Kind() != reflect.Pointer || target.IsNil() {
-		return false, fmt.Errorf("form decode target must be a non-nil pointer")
-	}
 	if named && formValueUsesJSON(target) {
 		return DecodeJSONField(values, prefix, target.Interface(), false, FieldValue)
 	}
@@ -168,7 +166,7 @@ func decodeFormValue(values url.Values, prefix string, target reflect.Value, nam
 	case reflect.Struct:
 		return decodeStructFields(values, prefix, elem)
 	case reflect.Map:
-		return decodeFormMap(values, prefix, elem)
+		return decodeFormMap(values, elem)
 	case reflect.Slice:
 		return decodeSliceValue(values, prefix, elem)
 	default:
@@ -228,10 +226,7 @@ func encodeStructFields(values url.Values, prefix string, v reflect.Value) (bool
 	return seen, nil
 }
 
-func encodeMapEntries(values url.Values, prefix string, v reflect.Value) (bool, error) {
-	if v.IsNil() {
-		return false, nil
-	}
+func encodeMapEntries(values url.Values, v reflect.Value) (bool, error) {
 	seen := false
 	iter := v.MapRange()
 	for iter.Next() {
@@ -239,7 +234,7 @@ func encodeMapEntries(values url.Values, prefix string, v reflect.Value) (bool, 
 		if err != nil {
 			return seen, err
 		}
-		fieldSeen, err := encodeFormValue(values, FormChildKey(prefix, key), iter.Value(), true)
+		fieldSeen, err := encodeFormValue(values, key, iter.Value(), true)
 		if err != nil {
 			return seen, err
 		}
@@ -253,11 +248,7 @@ func encodeSequenceValue(values url.Values, prefix string, v reflect.Value, name
 		return false, nil
 	}
 	if v.Type().Elem().Kind() == reflect.Uint8 {
-		if !named {
-			return false, fmt.Errorf("form encoding requires a field name for bytes values")
-		}
-		values.Add(prefix, string(v.Bytes()))
-		return true, nil
+		return encodeScalarFormValue(values, prefix, v, named)
 	}
 	if !isScalarType(v.Type().Elem()) {
 		return false, fmt.Errorf("unsupported form slice element type %s", v.Type().Elem())
@@ -326,7 +317,12 @@ func decodeSliceValue(values url.Values, prefix string, elem reflect.Value) (boo
 	}
 	slice := reflect.MakeSlice(elem.Type(), len(raws), len(raws))
 	for i, raw := range raws {
-		if err := setScalarValue(slice.Index(i), raw); err != nil {
+		item := slice.Index(i)
+		for item.Kind() == reflect.Pointer {
+			item.Set(reflect.New(item.Type().Elem()))
+			item = item.Elem()
+		}
+		if err := setScalarValue(item, raw); err != nil {
 			return false, err
 		}
 	}
@@ -335,9 +331,6 @@ func decodeSliceValue(values url.Values, prefix string, elem reflect.Value) (boo
 }
 
 func decodeIntoField(values url.Values, prefix string, field reflect.Value) (bool, error) {
-	if !field.CanSet() {
-		return false, nil
-	}
 	if field.Kind() == reflect.Pointer {
 		child := reflect.New(field.Type().Elem())
 		seen, err := decodeFormValue(values, prefix, child, true)
@@ -350,47 +343,25 @@ func decodeIntoField(values url.Values, prefix string, field reflect.Value) (boo
 	return decodeFormValue(values, prefix, field.Addr(), true)
 }
 
-func decodeFormMap(values url.Values, prefix string, target reflect.Value) (bool, error) {
-	if !target.CanSet() {
-		return false, fmt.Errorf("cannot set form map target %s", target.Type())
-	}
-	// Group values by map key, keeping their full keys so each entry decodes
-	// under its own prefix. Re-rooting entries under the bare map key would
-	// make an empty key collide with the empty top-level prefix.
-	entries := make(map[string]url.Values)
-	for key, vals := range values {
-		child, _, ok := parseFormChildKey(prefix, key)
-		if !ok {
-			continue
-		}
-		if entries[child] == nil {
-			entries[child] = url.Values{}
-		}
-		entries[child][key] = append(entries[child][key], vals...)
-	}
-	if len(entries) == 0 {
-		return false, nil
-	}
-	m := reflect.MakeMap(target.Type())
-	for child, childValues := range entries {
+// Only root maps reach this path. Each key is a literal field name, including
+// brackets and empty strings. Nested objects and maps use named JSON fields.
+func decodeFormMap(values url.Values, target reflect.Value) (bool, error) {
+	m := reflect.MakeMapWithSize(target.Type(), len(values))
+	for name := range values {
 		key := reflect.New(target.Type().Key()).Elem()
-		if err := setScalarValue(key, child); err != nil {
+		if err := setScalarValue(key, name); err != nil {
 			return false, err
 		}
-		childPrefix := FormChildKey(prefix, child)
+		if m.MapIndex(key).IsValid() {
+			return false, fmt.Errorf("form map contains duplicate converted keys")
+		}
 		elem := reflect.New(target.Type().Elem()).Elem()
-		if isScalarType(target.Type().Elem()) {
-			if err := setScalarValue(elem, firstFormValue(childValues, childPrefix)); err != nil {
-				return false, err
-			}
-		} else {
-			seen, err := decodeIntoField(childValues, childPrefix, elem)
-			if err != nil {
-				return false, err
-			}
-			if !seen {
-				return false, fmt.Errorf("missing form value for %s", child)
-			}
+		seen, err := decodeIntoField(values, name, elem)
+		if err != nil {
+			return false, err
+		}
+		if !seen {
+			return false, fmt.Errorf("missing form value for %s", name)
 		}
 		m.SetMapIndex(key, elem)
 	}
@@ -418,41 +389,6 @@ func hasFormPrefix(values url.Values, prefix string) bool {
 	return false
 }
 
-func parseFormChildKey(prefix, key string) (string, string, bool) {
-	if prefix == "" {
-		if idx := strings.IndexByte(key, '['); idx >= 0 {
-			return key[:idx], key[idx:], true
-		}
-		return key, "", true
-	}
-	pfx := prefix + "["
-	if !strings.HasPrefix(key, pfx) {
-		return "", "", false
-	}
-	rest := strings.TrimPrefix(key, pfx)
-	idx := strings.IndexByte(rest, ']')
-	if idx < 0 {
-		return "", "", false
-	}
-	child := rest[:idx]
-	if idx == len(rest)-1 {
-		return child, "", true
-	}
-	return child, rest[idx+1:], true
-}
-
-func firstFormValue(values url.Values, key string) string {
-	if vals := values[key]; len(vals) > 0 {
-		return vals[0]
-	}
-	for _, vals := range values {
-		if len(vals) > 0 {
-			return vals[0]
-		}
-	}
-	return ""
-}
-
 func isScalarType(t reflect.Type) bool {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -463,7 +399,7 @@ func isScalarType(t reflect.Type) bool {
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
 		reflect.Float32, reflect.Float64:
 		return true
-	case reflect.Slice:
+	case reflect.Slice, reflect.Array:
 		return t.Elem().Kind() == reflect.Uint8
 	default:
 		return false
@@ -490,8 +426,14 @@ func scalarToString(v reflect.Value) (string, error) {
 		return strconv.FormatFloat(v.Float(), 'f', -1, 32), nil
 	case reflect.Float64:
 		return strconv.FormatFloat(v.Float(), 'f', -1, 64), nil
-	case reflect.Slice:
+	case reflect.Slice, reflect.Array:
 		if v.Type().Elem().Kind() == reflect.Uint8 {
+			if v.Kind() == reflect.Array && !v.CanAddr() {
+				// Bytes requires addressable arrays, even for map entries.
+				addr := reflect.New(v.Type()).Elem()
+				addr.Set(v)
+				v = addr
+			}
 			return string(v.Bytes()), nil
 		}
 	}
@@ -499,10 +441,9 @@ func scalarToString(v reflect.Value) (string, error) {
 }
 
 func setScalarValue(target reflect.Value, raw string) error {
-	for target.Kind() == reflect.Interface {
-		return fmt.Errorf("unsupported form interface target %s", target.Type())
-	}
 	switch target.Kind() {
+	case reflect.Interface:
+		return fmt.Errorf("unsupported form interface target %s", target.Type())
 	case reflect.String:
 		target.SetString(raw)
 		return nil
@@ -534,6 +475,14 @@ func setScalarValue(target reflect.Value, raw string) error {
 		}
 		target.SetFloat(v)
 		return nil
+	case reflect.Array:
+		if target.Type().Elem().Kind() == reflect.Uint8 {
+			if len(raw) != target.Len() {
+				return fmt.Errorf("form value has %d bytes, expected %d", len(raw), target.Len())
+			}
+			copy(target.Bytes(), raw)
+			return nil
+		}
 	case reflect.Slice:
 		if target.Type().Elem().Kind() == reflect.Uint8 {
 			target.SetBytes([]byte(raw))

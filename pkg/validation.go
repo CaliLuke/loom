@@ -192,8 +192,6 @@ func uuidVariant(u uuid.UUID) string {
 	switch {
 	case u[8]&0x80 == 0:
 		return "Reserved"
-	case u[8]&0xc0 == 0x80:
-		return "RFC4122"
 	case u[8]&0xe0 == 0xc0:
 		return "Microsoft"
 	default:

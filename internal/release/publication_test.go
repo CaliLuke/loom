@@ -104,14 +104,21 @@ func (f *fakePublication) run(_ context.Context, name string, args ...string) ([
 }
 
 func TestPublicationRetriesAndNoNewCommits(t *testing.T) {
-	for _, failure := range []string{"", "release create", "release upload", "release edit"} {
+	for _, failure := range []string{"", "release create", "release upload", "release edit", "release download", "git ls-remote"} {
 		t.Run(failure, func(t *testing.T) {
 			f := fakePublication{tags: map[string]string{}, releases: map[string]releaseMetadata{}, evidence: map[string][]byte{}, sha: strings.Repeat("a", 40), failAt: failure}
 			p := publisher{config: Config{Mode: "daily", Source: f.sha}, run: f.run}
 			err := p.publish(context.Background())
 			if failure != "" {
-				require.Error(t, err)
+				require.ErrorContains(t, err, failure)
+				f.commands = nil
 				require.NoError(t, p.publish(context.Background()))
+				if failure == "release download" || failure == "git ls-remote" {
+					for _, command := range f.commands {
+						require.NotContains(t, command, "release upload")
+						require.NotContains(t, command, "release edit")
+					}
+				}
 			} else {
 				require.NoError(t, err)
 			}

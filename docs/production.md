@@ -396,6 +396,10 @@ func main() {
 }
 ```
 
+In XML health reports, dependency names such as `database` become element names.
+Names outside `[A-Za-z_][A-Za-z0-9_.-]*` use a `name` attribute instead, as in
+`<dependency name="read replica">OK</dependency>`. JSON keeps the original keys.
+
 ### Complete Observable Service Skeleton
 
 ```go

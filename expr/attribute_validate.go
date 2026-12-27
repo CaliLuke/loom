@@ -210,9 +210,6 @@ func legacyNullableWrapper(a *AttributeExpr) bool {
 
 func legacyWrapperCanUseSemanticType(a *AttributeExpr) bool {
 	args := a.Meta["struct:field:type"]
-	if len(args) != 3 {
-		return false
-	}
 	want := ""
 	switch a.Type {
 	case Boolean:

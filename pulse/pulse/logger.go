@@ -2,7 +2,8 @@ package pulse
 
 import (
 	"context"
-
+	"fmt"
+	"iter"
 	stdlog "log"
 
 	cluelog "github.com/CaliLuke/loom/clue/log"
@@ -75,44 +76,47 @@ func (l *stdLogger) EnableDebug() {
 func (l *stdLogger) WithPrefix(kvs ...any) Logger {
 	return &stdLogger{
 		debugEnabled: l.debugEnabled,
-		prefix:       l.prefix + format(kvs) + " ",
+		prefix:       l.prefix + format(kvs),
 		logger:       l.logger,
 	}
 }
 
 func (l *stdLogger) Debug(msg string, kvs ...any) {
 	if l.debugEnabled {
-		l.logger.Printf("[DEBUG] "+l.prefix+msg+format(kvs), args(kvs)...)
+		l.logger.Print("[DEBUG]", l.prefix, " ", msg, format(kvs))
 	}
 }
 
 func (l *stdLogger) Info(msg string, kvs ...any) {
-	l.logger.Printf("[INFO] "+l.prefix+msg+format(kvs), args(kvs)...)
+	l.logger.Print("[INFO]", l.prefix, " ", msg, format(kvs))
 }
 
 func (l *stdLogger) Error(err error, kvs ...any) {
-	l.logger.Printf("[ERROR] "+err.Error()+" "+l.prefix+format(kvs), args(kvs)...)
+	l.logger.Print("[ERROR]", l.prefix, " ", err, format(kvs))
 }
 
 func format(kvs []any) string {
-	var format string
-	if len(kvs) > 0 {
-		format = " "
+	var text []byte
+	for key, value := range fields(kvs) {
+		text = fmt.Appendf(text, " %s=%v", key, value)
 	}
-	for i := 0; i < len(kvs); i += 2 {
-		format += "%v=%v "
-	}
-	if len(kvs) > 0 {
-		format = format[:len(format)-1]
-	}
-	return format
+	return string(text)
 }
 
-func args(kvs []any) (args []any) {
-	for i := 0; i < len(kvs); i += 2 {
-		args = append(args, kvs[i], kvs[i+1])
+// Match Clue's handling of an unmatched key so a malformed log call cannot
+// abort the operation it is reporting.
+func fields(kvs []any) iter.Seq2[string, any] {
+	return func(yield func(string, any) bool) {
+		for i := 0; i < len(kvs); i += 2 {
+			var value any = "<no-value>"
+			if i+1 < len(kvs) {
+				value = kvs[i+1]
+			}
+			if !yield(fmt.Sprint(kvs[i]), value) {
+				return
+			}
+		}
 	}
-	return args
 }
 
 func (l *clueLogger) EnableDebug() {
@@ -140,9 +144,9 @@ func (l *clueLogger) Error(err error, kvs ...any) {
 }
 
 func toFields(kvs ...any) []cluelog.Fielder {
-	fields := make([]cluelog.Fielder, len(kvs)/2)
-	for i := 0; i < len(kvs); i += 2 {
-		fields[i/2] = cluelog.KV{K: kvs[i].(string), V: kvs[i+1]}
+	out := make([]cluelog.Fielder, 0, (len(kvs)+1)/2)
+	for key, value := range fields(kvs) {
+		out = append(out, cluelog.KV{K: key, V: value})
 	}
-	return fields
+	return out
 }

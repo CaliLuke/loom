@@ -239,43 +239,12 @@ func normalizedExampleValidationMatches(schema *Schema, value any) bool {
 }
 
 func normalizedExampleValuesEqual(left, right any) bool {
-	leftNumber, leftNumeric := normalizedExampleNumber(left)
-	rightNumber, rightNumeric := normalizedExampleNumber(right)
+	leftNumber, leftNumeric := exactnum.FromScalar(left)
+	rightNumber, rightNumeric := exactnum.FromScalar(right)
 	if leftNumeric && rightNumeric {
-		return leftNumber == rightNumber
+		return leftNumber.Cmp(rightNumber) == 0
 	}
 	return reflect.DeepEqual(left, right)
-}
-
-func normalizedExampleNumber(value any) (float64, bool) {
-	switch actual := value.(type) {
-	case int:
-		return float64(actual), true
-	case int8:
-		return float64(actual), true
-	case int16:
-		return float64(actual), true
-	case int32:
-		return float64(actual), true
-	case int64:
-		return float64(actual), true
-	case uint:
-		return float64(actual), true
-	case uint8:
-		return float64(actual), true
-	case uint16:
-		return float64(actual), true
-	case uint32:
-		return float64(actual), true
-	case uint64:
-		return float64(actual), true
-	case float32:
-		return float64(actual), true
-	case float64:
-		return actual, true
-	default:
-		return 0, false
-	}
 }
 
 func isExampleInteger(value any) bool {

@@ -35,10 +35,17 @@ func TestCompositeEnumValidationCompilesAndExecutes(t *testing.T) {
 		}},
 		Validation: &expr.ValidationExpr{Values: []any{float64(1.23456789)}},
 	}
+	opaque := &expr.AttributeExpr{
+		Type: expr.Any,
+		Validation: &expr.ValidationExpr{Values: []any{
+			map[string]any{"id": int64(9007199254740993), "ready": true}, "pending",
+		}},
+	}
 	ctx := NewAttributeContext(true, false, true, "", NewNameScope())
 	objectCode := validationCode(object, ctx, true, false, "target", "object")
 	mapCode := validationCode(mapping, ctx, true, false, "target", "map")
 	unionCode := validationCode(union, ctx, true, false, "target", "union")
+	anyCode := validationCode(opaque, ctx, true, false, "target", "opaque")
 	for _, code := range []string{objectCode, mapCode, unionCode} {
 		require.Contains(t, code, "loom.JSONValueFrom(target)")
 		require.Contains(t, code, "loom.JSONValueEqual(encoded,")
@@ -62,7 +69,15 @@ func validateUnion(target loom.JSONValue) (err error) {
 %[4]s
 return
 }
+func validateAny(target loom.JSONValue) (err error) {
+%[5]s
+return
+}
 func TestComposite(t *testing.T) {
+ if err := validateAny(loom.JSONValue(%[1]s{"ready":true,"id":9007199254740993}%[1]s)); err != nil { t.Errorf("reordered object: %%v", err) }
+ if err := validateAny(loom.JSONValue(%[1]s{"id":9007199254740992,"ready":true}%[1]s)); err == nil { t.Error("adjacent integer accepted") }
+ if err := validateAny(loom.JSONValue(%[1]s"pending"%[1]s)); err != nil { t.Errorf("valid string: %%v", err) }
+ if err := validateAny(loom.JSONValue(%[1]s{"id":"9007199254740993","ready":true}%[1]s)); err == nil { t.Error("string accepted as number") }
  if err := validateObject(&Record{S:"x"}); err != nil { t.Errorf("valid object: %%v", err) }
  if err := validateObject(&Record{S:"y"}); err == nil { t.Error("invalid object accepted") }
  if err := validateMap(map[string]float32{"score":1.23456789}); err != nil { t.Errorf("valid map: %%v", err) }
@@ -70,7 +85,7 @@ func TestComposite(t *testing.T) {
  if err := validateUnion(loom.JSONValue(%[1]s{"type":"score","value":1.2345679}%[1]s)); err != nil { t.Errorf("valid union: %%v", err) }
  if err := validateUnion(loom.JSONValue(%[1]s{"type":"score","value":1.2345677}%[1]s)); err == nil { t.Error("invalid union accepted") }
 }
-`, "`", objectCode, mapCode, unionCode)
+`, "`", objectCode, mapCode, unionCode, anyCode)
 	dir := t.TempDir()
 	module := fmt.Sprintf("module example.com/composite\n\ngo 1.27\nrequire github.com/CaliLuke/loom v0.0.0\nreplace github.com/CaliLuke/loom => %s\n", testingx.RepoRoot())
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte(module), 0o600))

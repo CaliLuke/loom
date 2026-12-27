@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/CaliLuke/loom/clue/log"
 	loomhttp "github.com/CaliLuke/loom/http"
 )
 
@@ -23,6 +24,8 @@ func Handler(chk Checker) http.HandlerFunc {
 		} else {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}
-		enc.Encode(h) // nolint: errcheck
+		if err := enc.Encode(h); err != nil {
+			log.Error(ctx, err)
+		}
 	})
 }

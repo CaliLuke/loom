@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"regexp"
 	"sort"
 	"sync"
 	"time"
@@ -45,6 +46,11 @@ type (
 	mp map[string]string
 )
 
+// Preserve the existing element form for simple dependency names. Other names
+// are attribute values, so the XML encoder escapes them as data.
+var dependencyElement = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]*$`)
+
+// MarshalXML encodes a health report with dependencies in name order.
 func (h Health) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	return e.Encode(struct {
 		XMLName xml.Name `xml:"health"`
@@ -71,7 +77,12 @@ func (m mp) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		if err := e.EncodeElement(m[k], xml.StartElement{Name: xml.Name{Local: k}}); err != nil {
+		element := xml.StartElement{Name: xml.Name{Local: k}}
+		if !dependencyElement.MatchString(k) {
+			element.Name.Local = "dependency"
+			element.Attr = []xml.Attr{{Name: xml.Name{Local: "name"}, Value: k}}
+		}
+		if err := e.EncodeElement(m[k], element); err != nil {
 			return err
 		}
 	}

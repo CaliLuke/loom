@@ -113,6 +113,36 @@ func TestAnalyzeAttributeSemantics(t *testing.T) {
 		RuleStringFormat + ":api.error.callback_failed.callback_url",
 	}, diagnosticKeys(report.Diagnostics))
 }
+
+func TestAnalyzeDescriptionBounds(t *testing.T) {
+	const large = "ID from 9007199254740993 to 9007199254740995"
+	for _, tc := range []struct {
+		name, description string
+		kind              expr.DataType
+		validation        expr.ValidationExpr
+		wantRule          string
+	}{
+		{"exact", large, expr.UInt64, expr.ValidationExpr{Minimum: boundForTest("9007199254740993"), Maximum: boundForTest("9007199254740995")}, ""},
+		{"weak minimum", large, expr.UInt64, expr.ValidationExpr{Minimum: boundForTest("9007199254740992"), Maximum: boundForTest("9007199254740995")}, RuleDescriptionRange},
+		{"weak maximum", large, expr.UInt64, expr.ValidationExpr{Minimum: boundForTest("9007199254740993"), Maximum: boundForTest("9007199254740996")}, RuleDescriptionRange},
+		{"decimal", "Ratio from 0.1 to 0.3", expr.Float64, expr.ValidationExpr{ExclusiveMinimum: boundForTest("0.1"), ExclusiveMaximum: boundForTest("0.3")}, ""},
+		{"one warning", "Normalized from 0.0 to 1.00", expr.Float64, expr.ValidationExpr{}, RuleNormalizedRange},
+		{"integer successor", "1-based", expr.Int, expr.ValidationExpr{ExclusiveMinimum: boundForTest(0)}, ""},
+		{"fractional gap", "1-based", expr.Float64, expr.ValidationExpr{ExclusiveMinimum: boundForTest(0)}, RuleDescriptionMinimum},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			attr := &expr.AttributeExpr{Type: tc.kind, Description: tc.description, Validation: &tc.validation}
+			var report Report
+			analyzeAttributeDescription("field", "field", attr, &report)
+			if tc.wantRule == "" {
+				require.Empty(t, report.Diagnostics)
+				return
+			}
+			require.Equal(t, []string{tc.wantRule + ":field"}, diagnosticKeys(report.Diagnostics))
+		})
+	}
+}
+
 func TestAnalyzeRecommendsURIReferenceForRelativeURL(t *testing.T) {
 	uriType := &expr.UserTypeExpr{
 		TypeName: "URI",
