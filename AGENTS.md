@@ -38,12 +38,15 @@
   A local fix that passes its regression test is insufficient when the
   architectural cause remains. Validation must establish the corrected
   contract across the affected boundaries.
-- **Backward compatibility is not a goal in itself.** Prefer coherent framework
-  semantics over preserving defective behavior or a flawed API. Do not add
-  compatibility modes, legacy APIs, aliases, or shims merely to avoid a breaking
-  correction. Document the resulting behavior and required regeneration or
-  migration. Resolve genuinely unsettled public semantics with the user;
-  compatibility concerns alone do not justify retaining the defect.
+- **Avoid unnecessary backward compatibility.** Add or keep a legacy API,
+  alias, fallback, or version branch only when a supported contract or a
+  verified consumer requires it. State what depends on it and when it can
+  be removed. An old test alone is insufficient evidence.
+- When replacing behavior, remove obsolete paths and tests that cover only
+  those paths. Preserve tests for supported contracts, including generated
+  consumers. Document any required regeneration or migration.
+- Prefer coherent framework semantics over preserving defects. Resolve
+  genuinely unsettled public semantics with the user.
 - Derive behavior from the documented DSL and accepted contract semantics. Do not
   privilege accidental runtime behavior, the easiest patch, or a passing test.
 - Favor predictable, compositional semantics and explicit author intent over
